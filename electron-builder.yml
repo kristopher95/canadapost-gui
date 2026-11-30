@@ -29,6 +29,8 @@ files:
   - config/policy-rules.json
   - config/holiday-calendar.json
   - config/update-source.json
+  - config/release-trust.json
+  - config/policy-research.json
   - locales/*.json
   - scripts/import-est-history.js
   - scripts/import-shipping-history.js

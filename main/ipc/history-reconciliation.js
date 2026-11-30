@@ -1,5 +1,5 @@
 'use strict';
 
 module.exports = Object.freeze([
-  'dashboard:get', 'history:list', 'history:export', 'reconciliation:update'
+  'finance:get', 'finance:record', 'finance:export', 'dashboard:get', 'history:list', 'history:export', 'reconciliation:update'
 ]);

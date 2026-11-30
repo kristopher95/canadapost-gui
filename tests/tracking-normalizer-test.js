@@ -84,7 +84,7 @@ assert.match(repeatedCodeWithoutZone.firstAttemptTimestamp, /T09:00:00$/);
 
 const eligibility = classifyEligibility({
   trackingNumber: 'SYNTHETIC-EARLIEST', serviceCode: 'DOM.XP', shipmentDate: '2026-06-01',
-  expectedDeliveryDate: '2026-06-03', firstAttemptDate: failedThenDelivered.firstAttemptDate,
+  expectedDeliveryDate: '2026-06-03', originalExpectedDeliveryDate: '2026-06-03', firstAttemptDate: failedThenDelivered.firstAttemptDate,
   actualDeliveryDate: failedThenDelivered.actualDeliveryDate, destinationProvince: 'ON',
   sender: { name: 'Synthetic', address: '1 Test', city: 'Ottawa', province: 'ON', postalCode: 'K1A0B1' },
   contact: { name: 'Synthetic', email: 'synthetic@example.invalid' }, claimEvidence: ['synthetic']

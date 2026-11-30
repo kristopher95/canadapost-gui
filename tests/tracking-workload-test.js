@@ -104,7 +104,7 @@ try {
   const late = promote(day36, deliveredLate);
   assert.strictEqual(late.classification.classification, 'LATE_CANDIDATE');
   assert.strictEqual(late.input.originalExpectedDeliveryDate, originalStandard);
-  assert.ok(!loadCarryForwardRows(dbPath).some(row => row['Tracking PIN'] === day36), 'successful delivery retires carry-forward');
+  assert.ok(loadCarryForwardRows(dbPath).some(row => row['Tracking PIN'] === day36), 'unsubmitted delivered late candidates survive the rolling import window');
 
   const onTimePin = 'SYN-CARRY-ONTIME';
   const onTime = promote(onTimePin, canonical(onTimePin, {

@@ -21,7 +21,7 @@ const step3 = html.match(/<section id="step3"[\s\S]*?<section id="historyTab"/)?
 
 assert.doesNotMatch(html, /Legacy Developer Program credentials|Legacy API username|Legacy API password|Legacy API environment/i);
 assert.doesNotMatch(step3, /step3PreflightList|refreshStep3Preflight|Manual-review queue|On-time classification queue/i);
-assert.doesNotMatch(history, /financialSummary|recordFinancialEntry|financialReportTitle|privacyDataTitle|privacyTrackingNumbers/i);
+assert.doesNotMatch(history, /recordFinancialEntry|financialReportTitle|privacyDataTitle|privacyTrackingNumbers/i);
 assert.strictEqual((html.match(/id="manageStoredData"/g) || []).length, 0);
 assert.doesNotMatch(html, /id="privacyDataModal"/);
 assert.doesNotMatch(html, /id="trackingDiagnosticModal"|id="trackingDiagnosticRow"/);
@@ -35,7 +35,7 @@ assert.match(configLoadHandler, /delete publicConfig\.apiCredentialsStored/);
 assert.match(configLoadHandler, /delete publicConfig\.apiCredentialEnvironment/);
 assert.match(configSaveHandler, /delete sanitized\.apiEnvironment/);
 assert.doesNotMatch(configSaveHandler, /input\.apiUsername|input\.apiPassword|saveApiCredentials/);
-const trackingHandler = main.match(/registerIpcHandler\('tracking:run'[\s\S]*?registerIpcHandler\('submit:run'/)?.[0] || '';
+const trackingHandler = main.match(/async function runTracking[\s\S]*?registerIpcHandler\('submit:run'/)?.[0] || '';
 assert.match(trackingHandler, /ensureTrackingApiCredentials/);
 assert.doesNotMatch(trackingHandler, /ensureApiCredentialFiles|resolveApiCredentials|Basic|XML/);
 assert.match(preload, /tracking:diagnosticDefaultRow/);
@@ -72,7 +72,7 @@ try {
   claimDb.initializeDatabase(dbPath);
   const db = new DatabaseSync(dbPath, { readOnly: true });
   try {
-    assert.strictEqual(Number(db.prepare('PRAGMA user_version').get().user_version), 8);
+    assert.strictEqual(Number(db.prepare('PRAGMA user_version').get().user_version), 9);
     assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'financial_entries'").get(), 'historical financial table must remain compatible');
   } finally { db.close(); }
 } finally {
@@ -80,3 +80,5 @@ try {
 }
 
 process.stdout.write('Dev.9 UI-debloat contracts passed.\n');
+
+assert.match(history, /<details id="financePanel">/);

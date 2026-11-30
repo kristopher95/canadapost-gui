@@ -3874,3 +3874,7 @@ body.page-scroll-layout .history-panel.active {
   background: var(--warning-soft);
   border-left: 4px solid var(--warning);
 }
+
+/* Contextual evidence collection keeps ordinary History rows unchanged. */
+.history-resolution { max-width: 520px; color: var(--text); overflow: auto; }
+.history-resolution::backdrop { background: rgba(0, 0, 0, .72); }

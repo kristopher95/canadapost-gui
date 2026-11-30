@@ -129,5 +129,5 @@ const snapshotBody = { version: changedPolicySnapshot.version, createdAt: change
 changedPolicySnapshot.snapshotHash = require('../lib/canonical-json').sha256Canonical(snapshotBody);
 assert.equal(revalidateQueueItem({ snapshot: changedPolicySnapshot, claims: [snapshotClaim], claim: snapshotClaim, currentEvidence: {}, options: fixed }).reason, 'POLICY_DATA_VERSION_CHANGED');
 
-assert.equal(policy.dataVersion, 'late-candidate-v2');
+assert.equal(policy.dataVersion, 'late-candidate-v3');
 console.log('Simplified late-candidate classification tests passed.');

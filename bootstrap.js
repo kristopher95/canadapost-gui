@@ -5,6 +5,7 @@ const userDataBootstrap = require('./lib/user-data-bootstrap');
 
 let bootstrapState = null;
 try {
+  require('./lib/business-profile-path').selectBusinessProfile(app);
   bootstrapState = userDataBootstrap.initialize(app);
 } catch (error) {
   const diagnostic = {

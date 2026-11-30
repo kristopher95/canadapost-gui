@@ -1890,15 +1890,17 @@ function renderHistoryRecordMessage(rootId, message, state = 'error') {
 async function retryHistoryItemInStep2(item) {
   if (!historyCanRetry(item)) return;
   const status = historyStatus(item);
+  let verification = {};
   if (item.needsAttention === true && ['unknown', 'in_progress'].includes(status)) {
-    const confirmed = window.confirm(tr('history.retryConfirm', 'Retry this claim in Step 2? Only continue if the previous attempt did not submit successfully.'));
-    if (!confirmed) return;
+    verification = await window.HistoryResolution.requestEvidence(document, tr, 'retry');
+    if (!verification) return;
   }
 
   const result = await window.cpApp.reconcileAttempt({
     attemptId: item.id,
     action: 'retry',
-    note: 'Retry requested from History'
+    note: 'Retry requested from History',
+    ...verification
   });
   if (!result?.ok) {
     window.alert(result?.error || tr('history.retryFailed', 'Could not prepare this claim for Step 2.'));
@@ -1987,6 +1989,20 @@ function renderHistory(items = []) {
       });
       actions.appendChild(button);
     }
+    if (item.needsAttention && ['unknown','in_progress'].includes(historyStatus(item))) {
+      const resolve = document.createElement('button');
+      resolve.className = 'secondary';
+      resolve.type = 'button';
+      resolve.textContent = tr('history.resolveSubmitted');
+      resolve.addEventListener('click', async () => {
+        const verification = await window.HistoryResolution.requestEvidence(document, tr, 'submitted');
+        if (!verification) return;
+        const result = await window.cpApp.reconcileAttempt({ attemptId: item.id, action: 'submitted', ...verification });
+        if (!result.ok) window.alert(result.error);
+        else await refreshHistory();
+      });
+      actions.appendChild(resolve);
+    }
     if (historyCanRetry(item)) {
       const retryButton = document.createElement('button');
       retryButton.type = 'button';
@@ -2001,18 +2017,25 @@ function renderHistory(items = []) {
   }
 }
 
-async function refreshHistory() {
+let historyPage = 0;
+let historyRequest = 0;
+async function refreshHistory(append = false) {
   if (!window.cpApp?.listHistory) return;
-  renderHistoryRecordMessage('historyList', tr('history.loading', 'Loading claim history…'), 'loading');
-  const history = await window.cpApp.listHistory({ limit: 500, offset: 0, latestOnly: true });
+  const request = ++historyRequest;
+  if (!append) { historyPage = 0; renderHistoryRecordMessage('historyList', tr('history.loading'), 'loading'); }
+  const history = await window.cpApp.listHistory({ limit: 100, offset: historyPage * 100, latestOnly: true,
+    search: $('historySearch')?.value || '', status: $('historyStatusFilter')?.value || 'all', sort: $('historySort')?.value || 'newest' });
+  if (request !== historyRequest) return;
   if (history.ok) {
     const items = history.items || [];
-    renderHistory(items);
-    updateHistorySummary(historySummaryFromItems(items));
+    renderHistory(append ? [...historyItems, ...items] : items);
+    historyPage += 1;
+    if ($('historyMore')) $('historyMore').hidden = items.length < 100;
+    updateHistorySummary(history.summary || historySummaryFromItems(historyItems));
   } else {
     updateHistorySummary({});
     setLocalizedText($('historyResultCount'), 'common.unavailable', {}, 'Unavailable');
-    renderHistoryRecordMessage('historyList', history.error || tr('history.loadAttemptsFailed', 'Could not load claim attempts.'));
+    renderHistoryRecordMessage('historyList', history.error || tr('history.loadAttemptsFailed'));
   }
 }
 
@@ -2073,6 +2096,7 @@ function collectUserSettingsOptions() {
     saveLogin: rememberSettings,
     saveUsernameOnly: !rememberSettings,
     estCustomerNumber: getFieldValue('estCustomerNumber'),
+    profileVerified: $('profileVerified')?.checked === true,
     claimStreetNumber: getFieldValue('claimStreetNumber'),
     claimStreetName: getFieldValue('claimStreetName'),
     claimAddressLine2: getFieldValue('claimAddressLine2'),
@@ -2649,7 +2673,10 @@ $('openStep3Diagnostics')?.addEventListener('click', async () => {
   if (!result?.ok) log(result?.error || tr('diagnostics.noneAvailable', 'No Step 3 diagnostics are available yet.'), 'log-warning', 'step3');
 });
 $('refreshHistory')?.addEventListener('click', () => refreshHistory());
-$('historyStatusFilter')?.addEventListener('change', () => renderHistory(historyItems));
+$('historyStatusFilter')?.addEventListener('change', () => refreshHistory());
+$('historySort')?.addEventListener('change', () => refreshHistory());
+$('historySearch')?.addEventListener('input', (() => { let timer; return () => { clearTimeout(timer); timer = setTimeout(() => refreshHistory(), 200); }; })());
+$('historyMore')?.addEventListener('click', () => refreshHistory(true));
 $('exportHistory')?.addEventListener('click', exportClaimHistory);
 $('setupOpenSettings')?.addEventListener('click', () => { $('setupWizard')?.classList.add('hidden'); $('setupWizard')?.setAttribute('aria-hidden', 'true'); activateTab('settingsTab'); $('webUsername')?.focus(); });
 $('setupLater')?.addEventListener('click', () => { $('setupWizard')?.classList.add('hidden'); $('setupWizard')?.setAttribute('aria-hidden', 'true'); });
@@ -2722,6 +2749,12 @@ document.addEventListener('keydown', (event) => {
 });
 
 $('importEstHistory')?.addEventListener('click', async () => {
+  const current = await window.cpApp.loadConfig();
+  if (current.hasTrackingCheckpoint) {
+    setAction(tr('step1.resuming'), 'step1');
+    await startTrackingOnly();
+    return;
+  }
   currentProcessStep = 'step1';
   autoTrackingAfterImport = false;
   resetRunUi('step1');
@@ -2990,3 +3023,5 @@ $('localeSelect')?.addEventListener('change', async () => {
   if (preferredLocale !== locale) return;
   await applyLocale(locale);
 });
+
+window.tr = tr;

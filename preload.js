@@ -18,6 +18,8 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('cpApp', {
+  getSchedules: () => ipcRenderer.invoke('schedules:get'),
+  saveSchedule: input => ipcRenderer.invoke('schedules:save', input),
   loadConfig: () => ipcRenderer.invoke('config:load'),
   saveConfig: config => ipcRenderer.invoke('config:save', config),
   clearTrackingApiCredentials: options => ipcRenderer.invoke('credentials:clearTrackingApi', options),
@@ -29,6 +31,9 @@ contextBridge.exposeInMainWorld('cpApp', {
   cancelUpdateDownload: () => ipcRenderer.invoke('updates:cancel'),
   loadEvidence: payload => ipcRenderer.invoke('evidence:load', payload),
   openEvidence: filePath => ipcRenderer.invoke('evidence:open', filePath),
+  financialSummary: range => ipcRenderer.invoke('finance:get', range),
+  recordFinancialOutcome: input => ipcRenderer.invoke('finance:record', input),
+  exportFinancialReport: input => ipcRenderer.invoke('finance:export', input),
   getDashboard: () => ipcRenderer.invoke('dashboard:get'),
   listHistory: options => ipcRenderer.invoke('history:list', options),
   exportHistory: () => ipcRenderer.invoke('history:export'),

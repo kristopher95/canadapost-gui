@@ -6,12 +6,12 @@ const fs = require('fs');
 const renderer = fs.readFileSync('renderer.js', 'utf8');
 const database = fs.readFileSync('lib/claim-database.js', 'utf8');
 
-assert(renderer.includes("const history = await window.cpApp.listHistory({ limit: 500, offset: 0, latestOnly: true });"),
+assert(renderer.includes("const history = await window.cpApp.listHistory({ limit: 100, offset: historyPage * 100, latestOnly: true,"),
   'History must load one authoritative current-record set');
 assert(!renderer.includes('const [history, dashboard] = await Promise.all(['),
   'History cards and rows must not come from separate queries');
-assert(renderer.includes('updateHistorySummary(historySummaryFromItems(items));'),
-  'History summary must be derived from the exact rows rendered');
+assert(renderer.includes('updateHistorySummary(history.summary || historySummaryFromItems(historyItems));'),
+  'History page and matching summary must share one database snapshot');
 assert(database.includes("['unknown', 'in_progress', 'retry_approved'].includes(status)"),
   'Needs attention must be a distinct uncertain/ready-to-retry category');
 assert(!database.includes("status === 'failed' && Number(row.attempt_number || 0) >= 3"),

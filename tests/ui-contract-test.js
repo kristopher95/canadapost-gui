@@ -102,7 +102,7 @@ assert.doesNotMatch(`${renderer}\n${preload}\n${main}`, /listManualReviews|updat
   'eligibility manual-review renderer and IPC APIs must be absent');
 const historyMarkup = html.match(/<section id="historyTab"[\s\S]*?<\/section>/)?.[0] || '';
 for (const removedId of [
-  'historySearch', 'clearHistoryFilters', 'reconciliationList',
+  'clearHistoryFilters', 'reconciliationList',
   'reconciliationCountPill', 'addManualShipment', 'manualShipmentList',
   'historyClassificationList', 'refreshBrowserSession', 'clearBrowserSession', 'browserSessionStatus'
 ]) assert.ok(!historyMarkup.includes(`id="${removedId}"`), `History must not retain #${removedId}`);

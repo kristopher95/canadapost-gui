@@ -37,3 +37,12 @@ Native GitHub-hosted runners install locked dependencies, rerun tests, build the
 Only the supported platform binaries and one combined `SHA256SUMS.txt` belong in the normal public download set. Legacy per-platform manifests may remain only where an installed Dev 10 updater requires them. Keep internal audit metadata outside the public asset list.
 
 Do not create or publish the GitHub release until Kris manually validates every exact platform binary. A public macOS binary must also be Developer ID signed and notarized. See `MANUAL_RELEASE_GATES.md` and `docs/GITHUB_UPDATES.md`.
+
+
+## Unreleased product improvement branch
+
+Public v0.4.6 is verified against source `6b33982fec0266a47ba6a0332d6d9a7f00dc36e5`; GitHub main is older. The improvement branch is `feature/product-improvements-v046`. Do not build a supposed v0.4.6 recovery from main. See `PRODUCT_BASELINE.md`. The canonical release guard intentionally still names the existing release branch; only the owner may approve its later migration. No public version, branch gate or existing release asset was changed in this pass.
+
+For a non-visual local validation session, use `npm run test:nonvisual`, lint, formatting, type checking, secret scanning and source/package audits. Do not run `npm test`, browser/accessibility suites or packaged smoke launchers when Electron/browser launch is prohibited. A local test build uses `electron-builder --linux AppImage --x64 --publish never`, with a visibly local-test artifact filename. Building and extracting an ASAR is not a signing/notarization result. Manual platform checks remain pending.
+
+The package must include `config/release-trust.json` and all new feature modules. Keep SHA-256 and byte-size verification. Independent release signing requires owner-enrolled public keys, a transition policy, external private-key custody and the migration described in `RELEASE_SIGNATURES.md`. Do not add signature assets to a public release before approving the compatibility migration and updating the release metadata/asset validators together. Current normal public-asset gates remain unchanged. Windows and macOS production credentials and native verification are still required; see `COMMERCIAL_READINESS.md`.

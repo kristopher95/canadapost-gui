@@ -29,7 +29,8 @@ assert.deepStrictEqual(validateIpcPayload('history:list', {
   offset: 0,
   latestOnly: true
 });
-assert.throws(() => validateIpcPayload('history:list', { search: 'removed-filter' }), error => error.code === 'IPC_FIELD_UNEXPECTED');
+assert.deepStrictEqual(validateIpcPayload('history:list', { search: 'CONF-SYN', sort: 'oldest' }), { search: 'CONF-SYN', sort: 'oldest' });
+assert.throws(() => validateIpcPayload('history:list', { unexpected: true }), error => error.code === 'IPC_FIELD_UNEXPECTED');
 assert.throws(() => validateIpcPayload('history:export', { status: 'submitted' }), error => error.code === 'IPC_FIELD_UNEXPECTED');
 assert.throws(() => validateIpcPayload('submit:run', { selectedClassificationRecords: new Array(10001).fill({}) }), error => error.code === 'IPC_ARRAY_TOO_LARGE');
 assert.throws(() => validateIpcPayload('locale:load', { locale: 'en-CA' }), error => error.code === 'IPC_STRING_INVALID');

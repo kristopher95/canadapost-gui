@@ -38,7 +38,13 @@ const { validateWorkerEvent } = require('./lib/ipc-contracts');
 const { shipmentHistoryRangeForRun } = require('./lib/shipment-history-range');
 const supportBundle = require('./lib/support-bundle');
 const { resolveOwnedRegularFile } = require('./lib/path-confinement');
-const registerIpcHandler = createFocusedRegistrar(ipcMain);
+const accountProfile = require('./lib/account-profile');
+const accountChannels = new Set(['est:importHistory', 'history:import', 'run:start', 'tracking:run', 'submit:run', 'browser:prepareBuiltin', 'browser:showBuiltin']);
+const registerIpcHandler = createFocusedRegistrar(ipcMain, (channel, payload) => {
+  if (!accountChannels.has(channel)) return;
+  try { accountProfile.assertIdentity(DB_PATH, { ...readConfig(), ...payload }); }
+  catch (error) { return { ok: false, code: error.message, error: localizedText(`profile.${error.message}`) }; }
+});
 
 const { ROOT, DATA_DIR, LOG_DIR, USER_DATA_ROOT } = storage;
 const USER_DATA_PROFILE = userDataBootstrap.getState();
@@ -1607,6 +1613,7 @@ registerIpcHandler('tracking:discardIncomplete', async (_event, payload = {}) =>
   if (activeChild) return { ok: false, error: 'Stop the active process before discarding an incomplete Step 2 run.' };
   return operationCoordinator.run('authoritative_data_mutation', async () => {
     const result = claimDb.discardIncompleteTrackingRun(DB_PATH);
+    fs.rmSync(path.join(DATA_DIR, 'tracking-checkpoint.json'), { force: true });
     if (!result.discarded) return { ok: true, ...result, messageKey: 'step2.noIncomplete', message: 'No incomplete Step 2 run was found.' };
     const fileRestore = restorePreviousTextFiles(path.join(DATA_DIR, 'tracking-runs', `run-${result.runId}`), DATA_DIR);
     return {
@@ -1770,6 +1777,7 @@ registerIpcHandler('config:load', () => {
     dashboard: claimDb.dashboard(DB_PATH),
     reconciliationCount: claimDb.listReconciliation(DB_PATH, 10000).length,
     hasTrackingCsv: fs.existsSync(path.join(DATA_DIR, 'tracking.csv')),
+    hasTrackingCheckpoint: fs.existsSync(path.join(DATA_DIR, 'tracking-checkpoint.json')),
     hasClaimsCsv: fs.existsSync(path.join(DATA_DIR, 'claims.csv')),
     hasUserIni: fs.existsSync(path.join(DATA_DIR, 'user.ini')) || fs.existsSync(path.join(ROOT, 'user.ini')),
     hasTrackingApiCredentials: storage.trackingApiCredentialsStored(),
@@ -1816,6 +1824,11 @@ registerIpcHandler('config:save', (_event, input = {}) => {
     }
     input = { ...input, estCustomerNumber: customerNumber.normalized };
   }
+  try {
+    const nextIdentity = { ...existing, ...input };
+    if (accountProfile.readIdentity(DB_PATH)) accountProfile.assertIdentity(DB_PATH, nextIdentity);
+    else if (input.profileVerified === true) accountProfile.bindIdentity(DB_PATH, nextIdentity, true);
+  } catch (error) { return { ok: false, code: error.message, error: localizedText(`profile.${error.message}`) }; }
   const sanitized = storage.sanitizeConfig(input);
   delete sanitized.apiEnvironment;
   sanitized.trackingApiEnvironment = runtimeTrackingEnvironment(input.trackingApiEnvironment || existing.trackingApiEnvironment);
@@ -1957,6 +1970,18 @@ registerIpcHandler('evidence:open', async (_event, filePath) => {
 
 
 
+require('./main/schedules').registerSchedules({
+  register: registerIpcHandler, root: USER_DATA_ROOT, dbPath: DB_PATH, dataDir: DATA_DIR, readConfig,
+  coordinator: operationCoordinator, dialog, windowProvider: () => win, ready: () => databaseReady,
+  isolated: USER_DATA_PROFILE.active, tr: localizedText,
+  runAudit: async () => {
+    if (!trackingDiagnosticGateSatisfied(readConfig(), runtimeTrackingEnvironment(readConfig().trackingApiEnvironment))) return { ok: false, error: 'SCHEDULE_DIAGNOSTIC_REQUIRED' };
+    return runTracking(null, {}, true);
+  }
+});
+
+require('./main/product-services').registerProductServices({ register: registerIpcHandler, dbPath: DB_PATH, readConfig, coordinator: operationCoordinator, dialog, windowProvider: () => win, isolated: USER_DATA_PROFILE.active, tr: localizedText });
+
 registerIpcHandler('dashboard:get', () => {
   ensureDirs();
   return { ok: true, dashboard: claimDb.dashboard(DB_PATH), integrity: claimDb.integrityCheck(DB_PATH) };
@@ -1964,7 +1989,7 @@ registerIpcHandler('dashboard:get', () => {
 
 registerIpcHandler('history:list', (_event, options = {}) => {
   ensureDirs();
-  return { ok: true, items: claimDb.listClaimHistory(DB_PATH, options) };
+  return { ok: true, ...claimDb.listClaimHistory(DB_PATH, { ...options, withSummary: true }) };
 });
 
 registerIpcHandler('history:export', async () => {
@@ -1982,7 +2007,7 @@ registerIpcHandler('history:export', async () => {
 registerIpcHandler('reconciliation:update', async (_event, payload = {}) => {
   try {
     return await operationCoordinator.run('authoritative_data_mutation', async () => {
-      const item = claimDb.reconcileAttempt(DB_PATH, payload.attemptId, String(payload.action || ''), String(payload.note || ''), String(payload.confirmationNumber || ''));
+      const item = claimDb.reconcileAttempt(DB_PATH, payload.attemptId, String(payload.action || ''), String(payload.note || ''), String(payload.confirmationNumber || ''), payload);
       return { ok: true, item, reconciliationCount: claimDb.listReconciliation(DB_PATH, 10000).length };
     });
   } catch (error) {
@@ -2068,7 +2093,7 @@ registerIpcHandler('backup:restore', async (_event, payload = {}) => {
     return { ...restored, encrypted, legacy: !encrypted, dashboard: claimDb.dashboard(DB_PATH) };
   } catch (error) {
     if (!/password may be wrong/i.test(error.message)) pendingRestorePath = '';
-    return { ok: false, error: error.message };
+    return { ok: false, error: localizedText(`product.${error.message}`, {}, error.message) };
   } finally {
     if (operationToken) operationCoordinator.end(operationToken);
   }
@@ -2106,7 +2131,7 @@ registerIpcHandler('privacy:delete', (_event, payload = {}) => {
   }
   const operationToken = operationCoordinator.begin('privacy_deletion');
   try {
-    return privacyDeletion.deleteData({
+    const result = privacyDeletion.deleteData({
       dbPath: DB_PATH,
       scope: validatedPrivacyScope(payload),
       locale: i18n.normalizeLocale(payload.locale),
@@ -2116,9 +2141,11 @@ registerIpcHandler('privacy:delete', (_event, payload = {}) => {
       applicationVersion: APP_VERSION,
       operationId: crypto.randomUUID(),
       ownedRoots: [DATA_DIR, LOG_DIR],
+      extraOwnedFiles: [path.join(DATA_DIR, 'tracking-checkpoint.json'), path.join(DATA_DIR, 'tracking-checkpoint.json.tmp')],
       transactionRoot: path.join(USER_DATA_ROOT, 'tmp', 'privacy-deletion'),
       receiptDirectory: path.join(USER_DATA_ROOT, 'privacy-receipts')
     });
+    return result;
   } catch (_error) {
     return { ok: false, error: localizedText('privacy.deleteFailed', {}, 'PRIVACY_DELETION_FAILED'), code: 'PRIVACY_DELETION_FAILED' };
   } finally {
@@ -2369,7 +2396,7 @@ registerIpcHandler('history:import', async (_event, options = {}) => {
 
 
 
-registerIpcHandler('tracking:run', async (_event, options = {}) => {
+async function runTracking(_event, options = {}, waitForCompletion = false) {
   ensureDirs();
 
   if (activeChild) {
@@ -2414,6 +2441,7 @@ registerIpcHandler('tracking:run', async (_event, options = {}) => {
     STOP_FILE,
     CLAIMS_CSV: path.join(DATA_DIR, 'claims.csv'),
     TRACKING_CSV: trackingCsv,
+    PROFILE_ACCOUNT_ID: accountProfile.assertIdentity(DB_PATH, config).customerNumber,
     TRACKING_REQUEST_INTERVAL_MS: String(DEFAULT_TRACKING_REQUEST_INTERVAL_MS),
     TRACKING_RESOURCE_TIMEOUT_MS: String(normalizeResourceTimeoutMs(config.trackingResourceTimeoutMs, DEFAULT_RESOURCE_TIMEOUT_MS)),
     CANADAPOST_SECRETS_STDIN: '1',
@@ -2451,7 +2479,7 @@ registerIpcHandler('tracking:run', async (_event, options = {}) => {
     return { ok: false, error: failed.error?.message || 'Tracking worker could not be started.' };
   }
 
-  (async () => {
+  const completion = (async () => {
     try {
       const trackingResult = await trackingProcess;
       if (!trackingResult.ok) {
@@ -2496,6 +2524,9 @@ registerIpcHandler('tracking:run', async (_event, options = {}) => {
       if (options.fresh) {
         for (const name of ['processed_pins.txt', 'claim-run-summary.json', 'stop-requested.txt']) fs.rmSync(path.join(DATA_DIR, name), { force: true });
       }
+      if (!waitForCompletion && Number(summary.trackingApiRequestCount || 0) > 0 && readConfig().trackingCredentialRevision) {
+        writeConfig(trackingDiagnosticGate.markSucceeded(readConfig(), trackingApiEnvironment));
+      }
       const counts = [
         `${Number(summary.checked || 0)} shipments`,
         `${Number(summary.cachedOnTimeCount || 0)} cached on-time`,
@@ -2525,8 +2556,13 @@ registerIpcHandler('tracking:run', async (_event, options = {}) => {
     }
   })();
 
+  if (waitForCompletion) {
+    await completion;
+    return { ok: claimDb.latestTrackingRun(DB_PATH)?.status === 'complete', logPath };
+  }
   return { ok: true, logPath };
-});
+}
+registerIpcHandler('tracking:run', runTracking);
 
 registerIpcHandler('submit:run', async (_event, rawOptions = {}) => {
   if (USER_DATA_PROFILE.active) return { ok: false, error: 'Live claim submission is disabled while isolated test data is active.' };
