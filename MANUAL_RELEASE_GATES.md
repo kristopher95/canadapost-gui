@@ -40,3 +40,12 @@ Kris performs physical, visual, and live release testing against the exact check
 9. Record the source SHA, filename, size, SHA-256, signing/notarization status, physical platform/architecture, results, and exceptions.
 
 Do not publish `v0.4.4` until these gates are complete and Kris explicitly approves the exact packages.
+
+## v0.4.7 candidate gates (pending)
+
+- Record the exact reviewed source SHA and SHA-256 of each native candidate.
+- Verify schema 8 to 9 migration against a protected copy, including backup/restore and existing history; never downgrade a schema-9 database.
+- Verify original-standard evidence, outstanding claims, Stop/resume, account isolation and contextual reconciliation.
+- Verify full scheduled audit opt-in, no overlapping operations or unattended submission, and manual/encrypted scheduled backup recovery.
+- Verify both languages, two-step workflow, updater and native Windows installer. Confirm financial controls remain absent.
+- Authorized live workflow validation and all applicable signing/approval gates remain pending until recorded by the owner. Do not publish from test results alone.

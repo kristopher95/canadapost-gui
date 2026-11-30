@@ -1,6 +1,6 @@
 # Canada Post Claim Runner operating guide
 
-Public stable is **0.4.6**. This guide describes the unreleased improvement branch `feature/product-improvements-v046`, based on the verified v0.4.6 source. The package version remains 0.4.6 for local testing; this is not a new public release. See [baseline evidence](docs/PRODUCT_BASELINE.md).
+Public stable is **0.4.6**. This guide describes the unreleased improvement branch `feature/product-improvements-v046`, based on the verified v0.4.6 source. The package version is 0.4.7 (release candidate); this is not a new public release. See [baseline evidence](docs/PRODUCT_BASELINE.md).
 
 The interface has two steps: **1. Import and identify late shipments; 2. Submit selected claims**. Historical internal identifiers still call tracking “step2” and submission “step3”; they are not three user-facing steps.
 
@@ -14,7 +14,7 @@ Submission uses only Electron's built-in browser. Its queue contains only action
 
 | Item | Current value |
 | --- | --- |
-| Application | `0.4.6` |
+| Application | `0.4.7` |
 | Database schema | `9` |
 | EST parser/schema | `est-import-v5` |
 | Tracking API contract | `1.0.0` |
@@ -22,9 +22,9 @@ Submission uses only Electron's built-in browser. Its queue contains only action
 | Tracking pacing | sequential, `3100 ms` minimum plus `0–100 ms` positive jitter |
 | Tracking test gateway | `https://api-stg.canadapost-postescanada.ca` |
 | Tracking production gateway | `https://api.canadapost-postescanada.ca` |
-| Linux artifact | `Canada.Post.Claim.Runner-0.4.6-linux-x86_64.AppImage` |
-| Windows artifact | `Canada.Post.Claim.Runner-0.4.6-win-x64.exe` |
-| macOS artifact | `Canada.Post.Claim.Runner-0.4.6-mac-universal.dmg` (publish only if Developer ID signed and notarized) |
+| Linux artifact | `Canada.Post.Claim.Runner-0.4.7-linux-x86_64.AppImage` |
+| Windows artifact | `Canada.Post.Claim.Runner-0.4.7-win-x64.exe` |
+| macOS artifact | `Canada.Post.Claim.Runner-0.4.7-mac-universal.dmg` (publish only if Developer ID signed and notarized) |
 
 ## Supported workflow
 

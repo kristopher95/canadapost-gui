@@ -1,6 +1,6 @@
 # Canada Post Claim Runner
 
-Current public release: **v0.4.6**. This unreleased improvement branch is based on source commit `6b33982fec0266a47ba6a0332d6d9a7f00dc36e5`, verified against the public Linux package. GitHub main contains older v0.4.2 code. See [baseline provenance](docs/PRODUCT_BASELINE.md). Package version remains 0.4.6 for local testing; nothing has been released.
+Current public release: **v0.4.6**. This unreleased improvement branch is based on source commit `6b33982fec0266a47ba6a0332d6d9a7f00dc36e5`, verified against the public Linux package. GitHub main contains older v0.4.2 code. See [baseline provenance](docs/PRODUCT_BASELINE.md). Package version is **0.4.7** (release candidate); v0.4.7 has not been published.
 
 Independent local software for auditing Canada Post shipments and submitting selected late-delivery tickets under operator supervision. It is not affiliated with or endorsed by Canada Post. Canada Post decides eligibility and refunds.
 

@@ -10,6 +10,7 @@ on:
         feature/dev9-ui-debloat,
         feature/dev10-step3-executable-queue,
         feature/dev11-beta-release-hardening,
+        feature/product-improvements-v046,
       ]
   pull_request:
   workflow_dispatch:
@@ -58,6 +59,7 @@ jobs:
       - run: npm run test:dev10
       - run: npm run test:updates
       - run: npm run test:localization
+      - run: npm run test:product
       - name: Mock portal tests (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 5
@@ -114,14 +116,14 @@ jobs:
 
   package-linux:
     name: Linux package and content audit
-    if: (github.event_name != 'workflow_dispatch' || inputs.task == 'validate') && ((github.event_name == 'pull_request' && github.head_ref == 'feature/dev11-beta-release-hardening') || (github.event_name != 'pull_request' && github.ref_name == 'feature/dev11-beta-release-hardening'))
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'validate' && github.ref_name == 'feature/product-improvements-v046'
     needs: [test, gitleaks]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       RELEASE_PLATFORM: linux
-      RELEASE_SOURCE_BRANCH: feature/dev11-beta-release-hardening
+      RELEASE_SOURCE_BRANCH: feature/product-improvements-v046
       RELEASE_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
@@ -150,9 +152,9 @@ jobs:
         run: |
           tag="ci-transfer-linux-${{ github.run_id }}"
           node scripts/ci-transfer.js pack .ci-transfer \
-            dist/packages/Canada.Post.Claim.Runner-0.4.2-linux-x86_64.AppImage \
+            dist/packages/Canada.Post.Claim.Runner-0.4.7-linux-x86_64.AppImage \
             dist/release-metadata/SHA256SUMS.txt \
-            dist/release-metadata/releases/v0.4.2.json \
+            dist/release-metadata/releases/v0.4.7.json \
             dist/release-metadata/package-size-linux.json \
             dist/release-metadata/release-provenance-linux.json
           git config user.name github-actions
@@ -166,14 +168,14 @@ jobs:
 
   package-windows:
     name: Windows package
-    if: (github.event_name != 'workflow_dispatch' || inputs.task == 'validate') && ((github.event_name == 'pull_request' && github.head_ref == 'feature/dev11-beta-release-hardening') || (github.event_name != 'pull_request' && github.ref_name == 'feature/dev11-beta-release-hardening'))
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'validate' && github.ref_name == 'feature/product-improvements-v046'
     needs: [test, gitleaks]
     runs-on: windows-latest
     permissions:
       contents: write
     env:
       RELEASE_PLATFORM: windows
-      RELEASE_SOURCE_BRANCH: feature/dev11-beta-release-hardening
+      RELEASE_SOURCE_BRANCH: feature/product-improvements-v046
       RELEASE_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
@@ -203,9 +205,9 @@ jobs:
         run: |
           $tag = "ci-transfer-windows-${{ github.run_id }}"
           node scripts/ci-transfer.js pack .ci-transfer `
-            "dist/packages/Canada.Post.Claim.Runner-0.4.2-win-x64.exe" `
+            "dist/packages/Canada.Post.Claim.Runner-0.4.7-win-x64.exe" `
             "dist/release-metadata/SHA256SUMS.txt" `
-            "dist/release-metadata/releases/v0.4.2.json" `
+            "dist/release-metadata/releases/v0.4.7.json" `
             "dist/release-metadata/package-size-windows.json" `
             "dist/release-metadata/release-provenance-windows.json"
           git config user.name github-actions
@@ -219,7 +221,7 @@ jobs:
 
   package-macos:
     name: macOS universal package and content audit
-    if: (github.event_name != 'workflow_dispatch' || inputs.task == 'validate') && ((github.event_name == 'pull_request' && github.head_ref == 'feature/dev11-beta-release-hardening') || (github.event_name != 'pull_request' && github.ref_name == 'feature/dev11-beta-release-hardening'))
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'validate' && github.ref_name == 'feature/product-improvements-v046'
     needs: [test, gitleaks]
     runs-on: macos-latest
     timeout-minutes: 40
@@ -227,7 +229,7 @@ jobs:
       contents: write
     env:
       RELEASE_PLATFORM: macos
-      RELEASE_SOURCE_BRANCH: feature/dev11-beta-release-hardening
+      RELEASE_SOURCE_BRANCH: feature/product-improvements-v046
       RELEASE_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
       CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
@@ -299,7 +301,7 @@ jobs:
       - name: Notarize, staple, and verify DMG
         if: steps.mac_credentials.outputs.signed == 'true'
         run: |
-          dmg="dist/packages/Canada.Post.Claim.Runner-0.4.2-mac-universal.dmg"
+          dmg="dist/packages/Canada.Post.Claim.Runner-0.4.7-mac-universal.dmg"
           xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
           xcrun stapler staple "$dmg"
           xcrun stapler validate "$dmg"
@@ -311,9 +313,9 @@ jobs:
         run: |
           tag="ci-transfer-macos-${{ github.run_id }}"
           node scripts/ci-transfer.js pack .ci-transfer \
-            dist/packages/Canada.Post.Claim.Runner-0.4.2-mac-universal.dmg \
+            dist/packages/Canada.Post.Claim.Runner-0.4.7-mac-universal.dmg \
             dist/release-metadata/SHA256SUMS.txt \
-            dist/release-metadata/releases/v0.4.2.json \
+            dist/release-metadata/releases/v0.4.7.json \
             dist/release-metadata/package-size-macos.json \
             dist/release-metadata/release-provenance-macos.json
           git config user.name github-actions

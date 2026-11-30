@@ -1,5 +1,16 @@
 # Release notes
 
+## Canada Post Claim Runner 0.4.7 — release candidate (unpublished)
+
+- Requires the original Delivery Standard and preserves unresolved and outstanding late candidates across audits.
+- Adds verified local business ownership, account isolation and interrupted tracking recovery.
+- Improves History search, pagination and evidence-based resolution while retaining duplicate submission protection.
+- Adds optional full shipment audits and encrypted backup scheduling, with manual backup and restore controls. Schedules never submit claims.
+- Retains the two-step workflow, English/French localization and existing application identity. No financial dashboard or demo mode.
+- Migrates database schema 8 to 9; keep the pre-migration backup and do not open migrated data with an older version.
+- Includes release signature verification infrastructure, not activated publisher signatures.
+- Release requires exact-binary manual validation; native Windows verification and live workflow checks remain pending.
+
 ## Canada Post Claim Runner 0.4.6 — History hotfix
 
 - Fixes Claim History failing to load because the renderer's `latestOnly` option was rejected at the IPC boundary.

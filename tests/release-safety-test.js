@@ -18,8 +18,8 @@ assert(!isAllowed('surprise.bin'));
 assert.deepStrictEqual(auditFileList(['main.js', 'lib/policy-engine.js']).ok, true);
 assert.deepStrictEqual(auditFileList(['main.js', 'data/claims.csv']).ok, false);
 assert.deepStrictEqual(auditFileList(['main.js', 'unexpected.txt']).ok, false);
-const releaseIdentity = { branch: 'feature/dev11-beta-release-hardening', commit: 'a'.repeat(40) };
-assert.deepStrictEqual(validateReleaseIdentity(releaseIdentity), { ...releaseIdentity, expectedBranch: 'feature/dev11-beta-release-hardening' });
+const releaseIdentity = { branch: 'feature/product-improvements-v046', commit: 'a'.repeat(40) };
+assert.deepStrictEqual(validateReleaseIdentity(releaseIdentity), { ...releaseIdentity, expectedBranch: 'feature/product-improvements-v046' });
 assert.throws(() => validateReleaseIdentity({ ...releaseIdentity, branch: 'main' }), /must be built from/);
 assert.throws(() => validateReleaseIdentity({ ...releaseIdentity, commit: 'b'.repeat(40) }, { expectedCommit: 'a'.repeat(40) }), /does not match reviewed commit/);
 

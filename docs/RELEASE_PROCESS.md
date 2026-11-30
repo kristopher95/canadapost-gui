@@ -24,7 +24,7 @@ npm audit --omit=dev --audit-level=high
 npm run release:package
 ```
 
-`release:guard` rejects a dirty tree, a commit different from `RELEASE_SOURCE_COMMIT`, or a branch other than `feature/dev11-beta-release-hardening`. The branch name is retained for PR continuity; it is not an application update channel.
+`release:guard` rejects a dirty tree, a commit different from `RELEASE_SOURCE_COMMIT`, or a branch other than `feature/product-improvements-v046` by default. This is the v0.4.7 candidate source branch, not an application update channel. Native package jobs run only on explicit validation dispatch from this branch.
 
 Native GitHub-hosted runners install locked dependencies, rerun tests, build the canonical Linux x64 AppImage, Windows x64 NSIS installer, and macOS universal DMG, audit packaged content, and generate:
 
@@ -41,7 +41,7 @@ Do not create or publish the GitHub release until Kris manually validates every 
 
 ## Unreleased product improvement branch
 
-Public v0.4.6 is verified against source `6b33982fec0266a47ba6a0332d6d9a7f00dc36e5`; GitHub main is older. The improvement branch is `feature/product-improvements-v046`. Do not build a supposed v0.4.6 recovery from main. See `PRODUCT_BASELINE.md`. The canonical release guard intentionally still names the existing release branch; only the owner may approve its later migration. No public version, branch gate or existing release asset was changed in this pass.
+Public v0.4.6 is verified against source `6b33982fec0266a47ba6a0332d6d9a7f00dc36e5`; GitHub main is older. The improvement branch is `feature/product-improvements-v046`. Do not build a supposed v0.4.6 recovery from main. See `PRODUCT_BASELINE.md`. The v0.4.7 candidate migrates the canonical release guard to the improvement branch. Public assets remain unchanged.
 
 For a non-visual local validation session, use `npm run test:nonvisual`, lint, formatting, type checking, secret scanning and source/package audits. Do not run `npm test`, browser/accessibility suites or packaged smoke launchers when Electron/browser launch is prohibited. A local test build uses `electron-builder --linux AppImage --x64 --publish never`, with a visibly local-test artifact filename. Building and extracting an ASAR is not a signing/notarization result. Manual platform checks remain pending.
 
