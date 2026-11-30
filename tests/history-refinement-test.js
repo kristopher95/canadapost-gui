@@ -123,6 +123,11 @@ const { chromium } = require('playwright');
 
     for (const viewport of [{ width: 980, height: 680 }, { width: 1280, height: 720 }, { width: 1600, height: 1000 }, { width: 2560, height: 1440 }]) {
       await page.setViewportSize(viewport);
+      // Wait for Chromium's resize and layout to settle, particularly on macOS.
+      await page.waitForFunction(size =>
+        window.innerWidth === size.width && window.innerHeight === size.height, viewport);
+      await page.evaluate(() => new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const layout = await page.evaluate(() => {
         const list = document.getElementById('historyList');
         const head = list.querySelector('.history-row.head');
@@ -146,7 +151,7 @@ const { chromium } = require('playwright');
         };
       });
       assert(layout.height >= 258, `${viewport.width}x${viewport.height} History list lost its useful minimum height`);
-      assert(layout.height <= layout.maxHeight + 2, `${viewport.width}x${viewport.height} History list exceeded its responsive maximum`);
+      assert(layout.height <= layout.maxHeight + 2, `${viewport.width}x${viewport.height} History list exceeded its responsive maximum: ${JSON.stringify(layout)}`);
       assert.strictEqual(layout.verticalScroll, true);
       assert.strictEqual(layout.overflowX, 'auto');
       assert.strictEqual(layout.overflowY, 'auto');

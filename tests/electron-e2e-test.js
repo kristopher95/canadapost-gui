@@ -186,6 +186,14 @@ const { loadLocale } = require('../lib/i18n');
     assert.strictEqual(await window.evaluate(() => typeof window.confirmLiveSubmission), 'undefined', 'Step 3 must not expose a second confirmation flow');
     const offscreenBeforePrepare = await window.evaluate(() => window.cpApp.builtinBrowserTargetState());
     assert.strictEqual(offscreenBeforePrepare.created, false, 'an offscreen browser slot should not be the only creation trigger');
+    const unverifiedTarget = await window.evaluate(() => window.cpApp.prepareBuiltinBrowser());
+    assert.strictEqual(unverifiedTarget.ok, false, 'unbound profiles must not prepare the submission browser');
+    assert.strictEqual(unverifiedTarget.code, 'PROFILE_VERIFICATION_REQUIRED');
+    const verifiedProfile = await window.evaluate(() => window.cpApp.saveConfig({
+      estCustomerNumber: '0000000001', webUsername: 'synthetic-user', profileVerified: true, rememberSettings: false
+    }));
+    assert.strictEqual(verifiedProfile.ok, true, verifiedProfile.error || 'synthetic profile verification failed');
+    assert.strictEqual(verifiedProfile.profileVerificationRequired, false);
     const preparedTarget = await window.evaluate(() => window.cpApp.prepareBuiltinBrowser());
     assert.strictEqual(preparedTarget.ok, true);
     assert.ok(preparedTarget.targetIdHash);
