@@ -14,6 +14,7 @@ const html = read('index.html');
 const renderer = read('renderer.js');
 
 assert.strictEqual(require('../package.json').version, PRODUCT_METADATA.applicationVersion);
+assert.ok(guide.includes('| Database schema | `'+PRODUCT_METADATA.databaseSchemaVersion+'` |'),'Operating guide schema table must match runtime');
 for (const document of [guide, readme]) {
   assert.ok(document.includes(PRODUCT_METADATA.applicationVersion), 'Current documentation must identify the package version.');
 }

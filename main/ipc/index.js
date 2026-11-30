@@ -22,7 +22,7 @@ for (const [group, channels] of Object.entries(groups)) {
   }
 }
 
-function createFocusedRegistrar(ipcMain) {
+function createFocusedRegistrar(ipcMain, beforeInvoke = () => {}) {
   const registered = new Set();
   return (channel, handler) => {
     if (!ownership.has(channel)) throw new Error(`IPC channel ${channel} has no focused module owner.`);
@@ -31,7 +31,10 @@ function createFocusedRegistrar(ipcMain) {
     registered.add(channel);
     ipcMain.handle(channel, (event, payload, ...rest) => {
       try {
-        return handler(event, validateIpcPayload(channel, payload), ...rest);
+        const validated = validateIpcPayload(channel, payload);
+        const blocked = beforeInvoke(channel, validated);
+        if (blocked) return blocked;
+        return handler(event, validated, ...rest);
       } catch (error) {
         if (String(error?.code || '').startsWith('IPC_')) {
           return { ok: false, code: error.code, error: error.message };

@@ -7,6 +7,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { _electron: electron } = require('playwright');
 const claimDb = require('../lib/claim-database');
+const accountProfile = require('../lib/account-profile');
 const { classifyEligibility } = require('../lib/policy-engine');
 const { createMockPortal } = require('../mock-portal/server');
 
@@ -88,7 +89,13 @@ const watchdog = setTimeout(() => {
   const dataDir = path.join(userData, 'data');
   const dbPath = path.join(userData, 'database', 'app.sqlite');
   fs.mkdirSync(dataDir, { recursive: true });
-  fs.writeFileSync(path.join(userData, 'config.json'), `${JSON.stringify({ setupCompleted: true, rememberSettings: false })}\n`, { mode: 0o600 });
+  const syntheticIdentity = { estCustomerNumber: '0000000001', webUsername: 'synthetic-user' };
+  fs.writeFileSync(path.join(userData, 'config.json'), `${JSON.stringify({
+    setupCompleted: true, rememberSettings: false, customerNumberPrivacyResetV1: true, ...syntheticIdentity
+  })}\n`, { mode: 0o600 });
+  // Bind only the disposable mock profile, using the real account-verification path.
+  accountProfile.bindIdentity(dbPath, syntheticIdentity, true);
+  assert.strictEqual(accountProfile.assertIdentity(dbPath, syntheticIdentity).username, syntheticIdentity.webUsername);
   const trackingNumber = '9900000000000001';
   fs.writeFileSync(path.join(dataDir, 'claims.csv'), [
     'Tracking PIN,Destination Postal Code,Expected Delivery Date,Original Delivery Standard Date,Actual Delivery Date,Reference #,Service Code,Status,Eligibility Reason',

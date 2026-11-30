@@ -18,6 +18,9 @@ const {
 const { rowsAsObjects, stringifyCsv } = require('../lib/csv');
 const { readRuntimeSecrets } = require('../lib/runtime-secrets');
 const claimDb = require('../lib/claim-database');
+const { TrackingCheckpoint } = require('../lib/tracking-checkpoint');
+const { reusableTerminal } = require('../lib/terminal-tracking-cache');
+const { preserveOriginalStandards } = require('../lib/original-standards');
 const { reusableConfirmedOnTime } = require('../lib/on-time-cache');
 const { loadCarryForwardRows, buildTrackingWorkload, rowTrackingNumber } = require('../lib/tracking-workload');
 const { TrackingClient, SystemicCircuitBreaker, redactedTracking, TRACKING_MODE, TRACKING_API_VERSION, TRACKING_SCOPE, DEFAULT_RESOURCE_TIMEOUT_MS, credentialMetadata, normalizeEnvironment, normalizeResourceTimeoutMs } = require('../lib/tracking-client');
@@ -205,7 +208,9 @@ async function main() {
   const workload = diagnosticMode || structureExport
     ? buildTrackingWorkload(deduplicated.rows, [])
     : buildTrackingWorkload(deduplicated.rows, carryRows);
-  const selectedRows = diagnosticMode ? [recentRows[diagnosticRow - 1]] : workload.rows;
+  const selectedRows = diagnosticMode ? [recentRows[diagnosticRow - 1]] : preserveOriginalStandards(process.env.DATABASE_PATH, workload.rows);
+  const checkpoint = !diagnosticMode && !structureExport && process.env.PROFILE_ACCOUNT_ID
+    ? new TrackingCheckpoint(path.join(dataDir, 'tracking-checkpoint.json'), { account: process.env.PROFILE_ACCOUNT_ID, rows: selectedRows, settings: claimSettings(), environment: apiEnvironment }) : null;
   const cancellation = new AbortController();
   const cancellationPoll = process.env.STOP_FILE ? setInterval(() => {
     if (fs.existsSync(process.env.STOP_FILE)) cancellation.abort();
@@ -278,16 +283,17 @@ async function main() {
     }
     if (row.__carryForward === true) emit('pin_recheck', { pin: safePin, row: index + 1, message: 'RECHECK — still in transit from an earlier run' });
     try {
-      trackingApiRequestCount += 1;
-      const detailResponse = await limiter.run(
+      const resumed = checkpoint?.get(pin) || (!diagnosticMode && !structureExport ? reusableTerminal(process.env.DATABASE_PATH,row) : null);
+      if (!resumed) trackingApiRequestCount += 1;
+      const detailResponse = resumed ? null : await limiter.run(
         () => trackingClient.getTracking(pin, credentials, { environment: apiEnvironment, includeSanitizedStructure: structureExport, signal: cancellation.signal }),
         { signal: cancellation.signal }
       );
-      const detail = detailResponse.detail;
+      const detail = detailResponse?.detail;
       breaker.success();
-      const canonicalShipment = buildCanonicalShipment({ detail, row, trackingNumber: pin });
+      const canonicalShipment = resumed?.item.canonicalShipment || buildCanonicalShipment({ detail, row, trackingNumber: pin });
       const service = { recognized: Boolean(canonicalShipment.serviceCode), source: canonicalShipment.serviceProvenance, normalizedService: canonicalShipment.serviceName };
-      const semantics = evaluateTrackingSemantics({ detail, service, canonicalShipment, stateModified: false });
+      const semantics = resumed?.semantics || evaluateTrackingSemantics({ detail, service, canonicalShipment, stateModified: false });
       const classificationInput = buildClassificationInput(canonicalShipment, claimSettings());
       const classification = classifyEligibility(classificationInput);
       try {
@@ -355,6 +361,7 @@ async function main() {
       const input = classificationInput;
       const output = outputRow(input, classification, safeCanonicalShipment);
       const stagedItem = validateTrackingStagingItem({ pin, canonicalShipment, rawEvents: [], classification, classificationInput });
+      checkpoint?.save(stagedItem, semantics);
       if (process.env.DATABASE_PATH) pendingDatabaseWrites.push(stagedItem);
       checked += 1;
       const overdueState = canonicalShipment.normalizedStatus !== DELIVERY_STATES.DELIVERED && Boolean(input.expectedDeliveryDate && input.expectedDeliveryDate < new Date().toISOString().slice(0, 10));
@@ -457,6 +464,7 @@ async function main() {
         : null
     });
   }
+  if (completedAll) checkpoint?.clear();
   const incomplete = !diagnosticMode && !completedAll;
   const result = { generatedAt: new Date().toISOString(), total: diagnosticMode ? recentRows.length : selectedRows.length, sourceTotal: recentRows.length, recentShipmentCount: workload.recentShipmentCount, carryForwardCount: workload.carryForwardCount, carryForwardDeduplicated: workload.carryForwardDeduplicated, duplicateRowsSkipped: diagnosticMode ? 0 : deduplicated.duplicateRows, attempted, remaining: Math.max(0, selectedRows.length - attempted), checked, eligibleLateCount: terminalCounters.late, onTimeCount: terminalCounters.onTime, cachedOnTimeCount, trackingApiRequestCount, notDeliveredCount: terminalCounters.notDelivered, deliveredReviewCount: terminalCounters.deliveredReview, reviewRequiredCount: reviews.length, overdueInTransitCount: overdue.length, noDataCount: noData, errorCount: terminalCounters.errors, primaryCategoryTotal: terminalCounters.late + terminalCounters.onTime + terminalCounters.notDelivered + terminalCounters.deliveredReview + terminalCounters.errors, countersReconciled: true, deliverySource: `Developer Portal Tracking API ${TRACKING_API_VERSION}`, credentialMode: TRACKING_MODE, apiEnvironment, apiVersion: TRACKING_API_VERSION, parserVersion: TRACKING_PARSER_VERSION, scope: TRACKING_SCOPE, diagnosticMode, structureExport, circuitOpen, semanticCircuitOpen, circuitDiagnostic, queuePreserved: incomplete || diagnosticMode, statePromoted: completedAll, status: circuitOpen ? 'SYSTEMIC_INTEGRATION_FAILURE' : (semanticCircuitOpen ? 'SEMANTIC_NORMALIZATION_FAILURE' : (stopped ? 'STOPPED_INCOMPLETE' : (diagnosticMode ? (errors ? 'DIAGNOSTIC_FAILED' : 'DIAGNOSTIC_COMPLETE') : (completedAll ? 'COMPLETE' : 'INCOMPLETE')))) };
   if (invariantFailure) {

@@ -6,6 +6,7 @@ const LOG_BOTTOM_THRESHOLD_PX = 56;
 
 const THEME_STORAGE_KEY = 'canadapostClaimRunnerTheme';
 const DEFAULT_THEME = 'system';
+const SAVED_SECRET_MASK = '••••••••';
 let activeMessages = {};
 let preferredLocale = '';
 let localeRequestVersion = 0;
@@ -103,6 +104,7 @@ function initThemePicker() {
 
 let activeTabId = 'settingsTab';
 let currentProcessStep = 'step1';
+let autoTrackingAfterImport = false;
 const liveLogState = new Map();
 
 function activateTab(tabId) {
@@ -135,16 +137,20 @@ function activateTab(tabId) {
   rendererEvents.emit('tab:changed', { tabId: target });
 }
 
+function mergeTrackingIntoStep1() {
+  // Tracking is an internal phase of Step 1. No second panel is mounted.
+}
+
 function stepForStage(stage) {
   if (stage === 'est-history' || stage === 'history') return 'step1';
-  if (stage === 'tracking') return 'step2';
+  if (stage === 'tracking') return 'step1';
   if (stage === 'submit') return 'step3';
   return currentProcessStep || activeTabId || 'step1';
 }
 
 function logIdForStep(stepId) {
   if (stepId === 'step1') return 'step1Log';
-  if (stepId === 'step2') return 'step2Log';
+  if (stepId === 'step2') return 'step1Log';
   if (stepId === 'step3') return 'step3Log';
   return 'step1Log';
 }
@@ -197,14 +203,14 @@ function initLiveLogs() {
 
 function statusIdForStep(stepId) {
   if (stepId === 'step1') return 'step1RunStatus';
-  if (stepId === 'step2') return 'step2RunStatus';
+  if (stepId === 'step2') return 'step1RunStatus';
   if (stepId === 'step3') return 'step3RunStatus';
   return 'step1RunStatus';
 }
 
 function actionIdForStep(stepId) {
   if (stepId === 'step1') return 'step1CurrentAction';
-  if (stepId === 'step2') return 'step2CurrentAction';
+  if (stepId === 'step2') return 'step1CurrentAction';
   if (stepId === 'step3') return 'step3CurrentAction';
   return 'step1CurrentAction';
 }
@@ -233,6 +239,13 @@ let builtinBrowserRepositionFrame = 0;
 let builtinBrowserResizeObserver = null;
 let builtinBrowserDisplayState = { visible: false, reason: 'not-created' };
 let builtinBrowserRunActive = false;
+let submissionRunning = false;
+function setSubmissionRunning(running) {
+  submissionRunning = running === true;
+  for (const id of ['stop', 'forceStopStep3']) {
+    if ($(id)) $(id).disabled = !submissionRunning;
+  }
+}
 let builtinBrowserManualActionPending = false;
 
 function useBuiltinBrowser() {
@@ -475,6 +488,7 @@ function initBuiltinBrowserPositionTracking() {
 
 const state = window.RendererContext.state;
 Object.assign(state, {
+  profileVerificationRequired: true,
   step1Orders: 0,
   step1Imported: 0,
   step1TotalRows: 0,
@@ -597,7 +611,7 @@ function setStatus(text, kind = '', stepId = null) {
   const el = $(statusIdForStep(step));
   if (el) {
     const keys = {
-      Idle: 'runStatus.idle', Running: 'runStatus.running', Complete: 'runStatus.complete', Warnings: 'runStatus.warnings',
+      'Setup required': 'status.setupRequired', Idle: 'runStatus.idle', Running: 'runStatus.running', Complete: 'runStatus.complete', Warnings: 'runStatus.warnings',
       Failed: 'runStatus.failed', Blocked: 'runStatus.blocked', Stopped: 'runStatus.stopped', Cancelled: 'runStatus.cancelled',
       Validating: 'runStatus.validating', 'Diagnostic passed': 'runStatus.diagnosticPassed', 'Diagnostic failed': 'runStatus.diagnosticFailed',
       'Manual verification required': 'runStatus.manualVerification', CAPTCHA: 'runStatus.captcha',
@@ -809,7 +823,7 @@ function localizedInterfaceValue(value) {
     Resuming: 'outcome.resuming', Done: 'outcome.done', 'Runner error': 'event.runnerError',
     submitted: 'outcome.submitted', submitted_manual: 'history.status.submittedManual', already_submitted: 'outcome.alreadySubmitted',
     failed: 'outcome.failed', unknown: 'history.status.unknown', not_submitted: 'history.status.notSubmitted',
-    retry_approved: 'history.status.retryApproved', dry_run_ready: 'history.status.dryRunReady', dry_run_interrupted: 'history.status.dryRunInterrupted'
+    retry_approved: 'history.status.retryApproved', rejected: 'outcome.rejected', dry_run_ready: 'history.status.dryRunReady', dry_run_interrupted: 'history.status.dryRunInterrupted'
   };
   return keys[text] ? tr(keys[text], text) : (text || '—');
 }
@@ -948,6 +962,8 @@ function updateCounters() {
   const step1Pct = state.step1TotalRows > 0 ? Math.round((state.step1Imported / state.step1TotalRows) * 100) : 0;
   if ($('step1Progress')) $('step1Progress').value = Math.max(0, Math.min(100, step1Pct));
   setText('step1Pct', `${Math.max(0, Math.min(100, step1Pct))}%`);
+  const importProgressTotal = state.step1TotalRows || state.step1Imported || 0;
+  setText('step1ImportProgressCount', `${state.step1Imported} / ${importProgressTotal}`);
 
   setText('checked', state.checked);
   setText('late', state.late);
@@ -962,6 +978,8 @@ function updateCounters() {
   const trackingPct = state.trackingTotal > 0 ? Math.round((state.checked / state.trackingTotal) * 100) : 0;
   if ($('trackingProgress')) $('trackingProgress').value = trackingPct;
   setText('trackingPct', `${trackingPct}%`);
+  const trackingProgressTotal = state.trackingTotal || state.step1Imported || 0;
+  setText('step1TrackingProgressCount', `${state.checked} / ${trackingProgressTotal}`);
 
   const submitPct = state.submitTotal > 0 ? Math.round((processedClaims() / state.submitTotal) * 100) : 0;
   if ($('submitProgress')) $('submitProgress').value = submitPct;
@@ -1032,7 +1050,7 @@ function resetStepUi(stepId) {
   };
 
   const logEl = $(logIdForStep(step));
-  if (logEl) logEl.textContent = '';
+  if (logEl && step !== 'step2') logEl.textContent = '';
   setStatus('Idle', '', step);
   setLocalizedText($(actionIdForStep(step)), 'status.waiting', {}, 'Waiting.');
   updateCounters();
@@ -1802,6 +1820,8 @@ function describeEvent(stage, event) {
 }
 
 
+let historyItems = [];
+
 function historyDate(value) {
   if (!value) return '—';
   const date = new Date(value);
@@ -1813,6 +1833,48 @@ function historyCell(text, className = '') {
   cell.className = className;
   cell.textContent = text === undefined || text === null || text === '' ? '—' : String(text);
   return cell;
+}
+
+function historyStatus(item = {}) {
+  return String(item.status || '').toLowerCase();
+}
+
+function historyMatchesFilter(item, filter) {
+  const status = historyStatus(item);
+  if (!filter || filter === 'all') return true;
+  if (filter === 'submitted') return ['submitted', 'submitted_manual'].includes(status);
+  if (filter === 'needs_attention') return item.needsAttention === true;
+  if (filter === 'failed') return status === 'failed';
+  return status === filter;
+}
+
+function historyRowClasses(item = {}) {
+  const classes = ['history-row'];
+  const status = historyStatus(item);
+  if (['submitted', 'submitted_manual'].includes(status)) classes.push('history-status-submitted');
+  if (status === 'already_submitted') classes.push('history-status-already');
+  if (status === 'failed' || status === 'rejected') classes.push('history-status-failed');
+  if (item.needsAttention === true) classes.push('history-status-attention');
+  return classes.join(' ');
+}
+
+function historyCanRetry(item = {}) {
+  const status = historyStatus(item);
+  return item.needsAttention === true || status === 'failed';
+}
+
+function updateHistorySummary(data = {}) {
+  setText('historySubmitted', data.submitted || 0);
+  setText('historyNeedsAttention', data.reconciliation || 0);
+  setText('historyRecordTotal', data.historyRecords || 0);
+}
+
+function historySummaryFromItems(items = []) {
+  return {
+    submitted: items.filter(item => ['submitted', 'submitted_manual'].includes(historyStatus(item))).length,
+    reconciliation: items.filter(item => item.needsAttention === true).length,
+    historyRecords: items.length
+  };
 }
 
 function setHistoryRecordState(root, state) {
@@ -1833,26 +1895,74 @@ function renderHistoryRecordMessage(rootId, message, state = 'error') {
   root.appendChild(notice);
 }
 
+async function retryHistoryItemInStep2(item) {
+  if (!historyCanRetry(item)) return;
+  const status = historyStatus(item);
+  let verification = {};
+  if (item.needsAttention === true && ['unknown', 'in_progress'].includes(status)) {
+    verification = await window.HistoryResolution.requestEvidence(document, tr, 'retry');
+    if (!verification) return;
+  }
+
+  const result = await window.cpApp.reconcileAttempt({
+    attemptId: item.id,
+    action: 'retry',
+    note: 'Retry requested from History',
+    ...verification
+  });
+  if (!result?.ok) {
+    window.alert(result?.error || tr('history.retryFailed', 'Could not prepare this claim for Step 2.'));
+    return;
+  }
+
+  state.claimQueueLoaded = false;
+  const queue = await refreshClaimQueue();
+  if (!queue?.ok) {
+    await refreshHistory();
+    window.alert(queue?.error || tr('history.retryQueueFailed', 'The Step 2 queue could not be refreshed.'));
+    return;
+  }
+
+  const candidate = state.claimQueueItems.find(candidateItem => (
+    String(candidateItem.trackingNumber || '') === String(item.trackingNumber || '')
+  ));
+  if (!candidate) {
+    await refreshHistory();
+    window.alert(tr('history.retryUnavailable', 'This claim is not currently available in Step 2. Run Step 1 again, then retry.'));
+    return;
+  }
+
+  step3QueueController.set(candidate.recordId, true);
+  renderClaimQueue(state.claimQueueItems, true);
+  await refreshHistory();
+  activateTab('step3');
+}
+
 function renderHistory(items = []) {
   const root = $('historyList');
   if (!root) return;
-  setHistoryRecordState(root, items.length ? '' : 'empty');
-  setLocalizedText($('historyResultCount'), items.length === 1 ? 'history.oneRecord' : 'history.recordCount', { count: items.length }, items.length === 1 ? '1 record' : '{count} records');
+  historyItems = Array.isArray(items) ? items.slice() : [];
+  const filter = $('historyStatusFilter')?.value || 'all';
+  const visibleItems = historyItems.filter(item => historyMatchesFilter(item, filter));
+  setHistoryRecordState(root, visibleItems.length ? '' : 'empty');
+  setLocalizedText($('historyResultCount'), visibleItems.length === 1 ? 'history.oneRecord' : 'history.recordCount', { count: visibleItems.length }, visibleItems.length === 1 ? '1 record' : '{count} records');
   root.replaceChildren();
   const head = document.createElement('div');
   head.className = 'history-row head';
   ['common.tracking', 'history.attemptTime', 'common.status', 'history.confirmation', 'history.message'].forEach(key => head.appendChild(historyCell(tr(key))));
   root.appendChild(head);
-  if (!items.length) {
+  if (!visibleItems.length) {
     const empty = document.createElement('div');
     empty.className = 'history-empty';
-    empty.textContent = tr('history.noAttempts', 'No claim history records yet.');
+    empty.textContent = historyItems.length
+      ? tr('history.noMatchingAttempts', 'No claim history records match this status.')
+      : tr('history.noAttempts', 'No claim history records yet.');
     root.appendChild(empty);
     return;
   }
-  for (const item of items) {
+  for (const item of visibleItems) {
     const row = document.createElement('div');
-    row.className = 'history-row';
+    row.className = historyRowClasses(item);
     row.appendChild(historyCell(item.trackingNumber));
     row.appendChild(historyCell(historyDate(item.attemptedAt)));
     row.appendChild(historyCell(item.needsAttention ? tr('history.needsAttention', 'Needs attention') : localizedInterfaceValue(item.status)));
@@ -1887,29 +1997,53 @@ function renderHistory(items = []) {
       });
       actions.appendChild(button);
     }
+    if (item.needsAttention && ['unknown','in_progress'].includes(historyStatus(item))) {
+      const resolve = document.createElement('button');
+      resolve.className = 'secondary';
+      resolve.type = 'button';
+      resolve.textContent = tr('history.resolveSubmitted');
+      resolve.addEventListener('click', async () => {
+        const verification = await window.HistoryResolution.requestEvidence(document, tr, 'submitted');
+        if (!verification) return;
+        const result = await window.cpApp.reconcileAttempt({ attemptId: item.id, action: 'submitted', ...verification });
+        if (!result.ok) window.alert(result.error);
+        else await refreshHistory();
+      });
+      actions.appendChild(resolve);
+    }
+    if (historyCanRetry(item)) {
+      const retryButton = document.createElement('button');
+      retryButton.type = 'button';
+      retryButton.className = item.needsAttention ? 'warning' : 'secondary';
+      retryButton.textContent = tr('history.retryStep2', 'Retry in Step 2');
+      retryButton.addEventListener('click', () => retryHistoryItemInStep2(item));
+      actions.appendChild(retryButton);
+    }
     if (actions.childElementCount) messageCell.appendChild(actions);
     row.appendChild(messageCell);
     root.appendChild(row);
   }
 }
 
-async function refreshHistory() {
+let historyPage = 0;
+let historyRequest = 0;
+async function refreshHistory(append = false) {
   if (!window.cpApp?.listHistory) return;
-  renderHistoryRecordMessage('historyList', tr('history.loading', 'Loading claim history…'), 'loading');
-  const [history, dashboard] = await Promise.all([
-    window.cpApp.listHistory({ limit: 500, offset: 0 }),
-    window.cpApp.getDashboard()
-  ]);
-  if (history.ok) renderHistory(history.items || []);
-  else {
+  const request = ++historyRequest;
+  if (!append) { historyPage = 0; renderHistoryRecordMessage('historyList', tr('history.loading'), 'loading'); }
+  const history = await window.cpApp.listHistory({ limit: 100, offset: historyPage * 100, latestOnly: true,
+    search: $('historySearch')?.value || '', status: $('historyStatusFilter')?.value || 'all', sort: $('historySort')?.value || 'newest' });
+  if (request !== historyRequest) return;
+  if (history.ok) {
+    const items = history.items || [];
+    renderHistory(append ? [...historyItems, ...items] : items);
+    historyPage += 1;
+    if ($('historyMore')) $('historyMore').hidden = items.length < 100;
+    updateHistorySummary(history.summary || historySummaryFromItems(historyItems));
+  } else {
+    updateHistorySummary({});
     setLocalizedText($('historyResultCount'), 'common.unavailable', {}, 'Unavailable');
-    renderHistoryRecordMessage('historyList', history.error || tr('history.loadAttemptsFailed', 'Could not load claim attempts.'));
-  }
-  if (dashboard.ok) {
-    const data = dashboard.dashboard || {};
-    setText('historySubmitted', data.submitted || 0);
-    setText('historyNeedsAttention', data.reconciliation || 0);
-    setText('historyRecordTotal', data.historyRecords || 0);
+    renderHistoryRecordMessage('historyList', history.error || tr('history.loadAttemptsFailed'));
   }
 }
 
@@ -1924,13 +2058,45 @@ function getFieldValue(id) {
   return el ? String(el.value || '').trim() : '';
 }
 
+function getSecretFieldValue(id) {
+  const value = $(id)?.value || '';
+  return value === SAVED_SECRET_MASK ? '' : value;
+}
+
+function applyStoredCredentialMasks() {
+  const password = $('webPassword');
+  if (password) {
+    password.value = state.passwordStored ? SAVED_SECRET_MASK : '';
+    password.placeholder = tr('settings.website.passwordPlaceholder');
+  }
+  const clientId = $('trackingClientId');
+  if (clientId) {
+    clientId.value = state.trackingApiCredentialsStored ? SAVED_SECRET_MASK : '';
+    clientId.placeholder = tr('settings.api.clientIdPlaceholder');
+  }
+  const clientSecret = $('trackingClientSecret');
+  if (clientSecret) {
+    clientSecret.value = state.trackingApiCredentialsStored ? SAVED_SECRET_MASK : '';
+    clientSecret.placeholder = tr('settings.api.clientSecretPlaceholder');
+  }
+}
+
+function initSavedSecretInputs() {
+  for (const id of ['webPassword', 'trackingClientId', 'trackingClientSecret']) {
+    const input = $(id);
+    input?.addEventListener('focus', () => {
+      if (input.value === SAVED_SECRET_MASK) input.select();
+    });
+  }
+}
+
 function collectUserSettingsOptions() {
   const rememberSettings = $('rememberSettings') ? $('rememberSettings').checked : false;
   return {
     webUsername: getFieldValue('webUsername'),
-    webPassword: $('webPassword')?.value || '',
-    trackingClientId: getFieldValue('trackingClientId'),
-    trackingClientSecret: $('trackingClientSecret')?.value || '',
+    webPassword: getSecretFieldValue('webPassword'),
+    trackingClientId: getSecretFieldValue('trackingClientId'),
+    trackingClientSecret: getSecretFieldValue('trackingClientSecret'),
     trackingApiEnvironment: 'production',
     trackingRequestDelayMs: Number.parseInt(getFieldValue('trackingRequestDelayMs') || '3100', 10),
     trackingResourceTimeoutMs: Number.parseInt(getFieldValue('trackingResourceTimeoutMs') || '45000', 10),
@@ -1938,6 +2104,7 @@ function collectUserSettingsOptions() {
     saveLogin: rememberSettings,
     saveUsernameOnly: !rememberSettings,
     estCustomerNumber: getFieldValue('estCustomerNumber'),
+    profileVerified: $('profileVerified')?.checked === true,
     claimStreetNumber: getFieldValue('claimStreetNumber'),
     claimStreetName: getFieldValue('claimStreetName'),
     claimAddressLine2: getFieldValue('claimAddressLine2'),
@@ -1954,6 +2121,18 @@ function collectUserSettingsOptions() {
   };
 }
 
+function updateProfileVerification(required) {
+  state.profileVerificationRequired = required !== false;
+  if ($('profileVerification')) $('profileVerification').hidden = !state.profileVerificationRequired;
+  if ($('profileVerified') && !state.profileVerificationRequired) $('profileVerified').checked = false;
+}
+
+function showStep1SetupRequired(missing) {
+  setStatus('Setup required', 'warn', 'step1');
+  setActionLocalized('step1.setupRequired', { settings: missing.join(', ') }, '', 'step1');
+  if ($('step1OpenSettings')) $('step1OpenSettings').hidden = false;
+}
+
 function validateSettingsForStep(stepId) {
   const settings = collectUserSettingsOptions();
   const missing = [];
@@ -1961,7 +2140,9 @@ function validateSettingsForStep(stepId) {
     if (!settings.webUsername) missing.push(tr('settings.website.username', 'Canada Post Web Username'));
     if (!settings.webPassword && !state.passwordStored) missing.push(tr('settings.website.password', 'Canada Post Web Password'));
   }
+  if (stepId === 'step1' && state.profileVerificationRequired) missing.push(tr('profile.confirmationRequired'));
   if (stepId === 'step1' && !settings.estCustomerNumber) missing.push(tr('settings.est.customerNumber', 'Customer Number'));
+  if (stepId === 'step1' && !state.trackingApiCredentialsStored) missing.push(tr('settings.api.credentialsRequired', 'Tracking API credentials'));
   if (stepId === 'step3') {
     if (!settings.claimStreetNumber) missing.push(tr('settings.sender.streetNumberShort', 'Claim sender street number'));
     if (!settings.claimStreetName) missing.push(tr('settings.sender.streetNameShort', 'Claim sender street name dropdown option'));
@@ -1981,6 +2162,7 @@ async function saveUserSettings(showLog = true) {
     return res;
   }
   if (res.ok) {
+    updateProfileVerification(res.profileVerificationRequired);
     state.passwordStored = !!res.passwordStored;
     state.trackingApiCredentialsStored = !!res.trackingApiCredentialsStored;
     const status = $('settingsStatus');
@@ -1988,9 +2170,7 @@ async function saveUserSettings(showLog = true) {
       setLocalizedText(status, 'settings.savedStatus', {}, 'Settings saved');
       status.className = 'pill good';
     }
-    if ($('webPassword')) $('webPassword').value = '';
-    if ($('trackingClientId')) $('trackingClientId').value = '';
-    if ($('trackingClientSecret')) $('trackingClientSecret').value = '';
+    applyStoredCredentialMasks();
     if ($('trackingApiCredentialMetadata') && res.trackingApiCredentialMetadata) renderTrackingApiCredentialMetadata(res.trackingApiCredentialMetadata);
     if (showLog) log(res.warning || tr('settings.saved', 'User settings saved.'), res.warning ? 'log-warning' : '', 'step1');
   }
@@ -2239,7 +2419,11 @@ function buildSubmitOnlyOptions() {
 }
 
 async function startTrackingOnly() {
-  currentProcessStep = 'step2';
+  const missing = validateSettingsForStep('step1');
+  if (missing.length) { showStep1SetupRequired(missing); return; }
+  if ($('step1OpenSettings')) $('step1OpenSettings').hidden = true;
+  currentProcessStep = 'step1';
+  state.claimQueueLoaded = false;
   resetRunUi('step2');
   setStatus('Running', 'warn', 'step2');
   setActionLocalized('step2.comparingAction', {}, 'Comparing successful-delivery dates with original Delivery Standards and recording late-delivery candidates.', 'step2');
@@ -2347,6 +2531,7 @@ async function startSubmitOnly() {
   // before it creates, attaches, or navigates the native browser.
   const res = await window.cpApp.runSubmit(buildSubmitOnlyOptions());
   if (!res.ok) {
+    setSubmissionRunning(false);
     const startError = res.code === 'SETUP_ASSISTANT_ACTIVE'
       ? tr('setupAssistant.error.step3Blocked')
       : (res.error || tr('step3.startFailed', 'Could not start claim submission.'));
@@ -2384,6 +2569,9 @@ async function startSubmitOnly() {
 async function refreshConfig() {
   const cfg = await window.cpApp.loadConfig();
   state.isolatedTestMode = cfg.isolatedTestMode === true;
+  updateProfileVerification(cfg.profileVerificationRequired);
+  setSubmissionRunning(cfg.submissionRunning);
+  rendererEvents.emit('config:loaded', { isolatedTestMode: state.isolatedTestMode });
   const isolatedBanner = $('isolatedTestBanner');
   if (isolatedBanner) isolatedBanner.hidden = !state.isolatedTestMode;
   if ($('isolatedTestPath')) $('isolatedTestPath').textContent = state.isolatedTestMode ? String(cfg.isolatedUserDataPath || '') : '';
@@ -2404,12 +2592,7 @@ async function refreshConfig() {
   await applyLocale(preferredLocale || cfg.locale || 'en-CA');
   if (state.isolatedTestMode) document.title = tr('app.isolatedTitle', 'Canada Post Claim Runner [ISOLATED TEST DATA]');
   if ($('webUsername')) $('webUsername').value = cfg.webUsername || '';
-  if ($('webPassword')) {
-    $('webPassword').value = '';
-    $('webPassword').placeholder = tr(state.passwordStored ? 'settings.website.passwordSavedPlaceholder' : 'settings.website.passwordPlaceholder');
-  }
-  if ($('trackingClientId')) { $('trackingClientId').value = ''; $('trackingClientId').placeholder = tr(state.trackingApiCredentialsStored ? 'settings.api.clientIdSavedPlaceholder' : 'settings.api.clientIdPlaceholder'); }
-  if ($('trackingClientSecret')) { $('trackingClientSecret').value = ''; $('trackingClientSecret').placeholder = tr(state.trackingApiCredentialsStored ? 'settings.api.clientSecretSavedPlaceholder' : 'settings.api.clientSecretPlaceholder'); }
+  applyStoredCredentialMasks();
   renderTrackingApiCredentialMetadata(cfg.trackingApiCredentialMetadata || {});
   if ($('rememberSettings')) $('rememberSettings').checked = Object.prototype.hasOwnProperty.call(cfg, 'rememberSettings') ? !!cfg.rememberSettings : true;
 
@@ -2519,6 +2702,10 @@ $('openStep3Diagnostics')?.addEventListener('click', async () => {
   if (!result?.ok) log(result?.error || tr('diagnostics.noneAvailable', 'No Step 3 diagnostics are available yet.'), 'log-warning', 'step3');
 });
 $('refreshHistory')?.addEventListener('click', () => refreshHistory());
+$('historyStatusFilter')?.addEventListener('change', () => refreshHistory());
+$('historySort')?.addEventListener('change', () => refreshHistory());
+$('historySearch')?.addEventListener('input', (() => { let timer; return () => { clearTimeout(timer); timer = setTimeout(() => refreshHistory(), 200); }; })());
+$('historyMore')?.addEventListener('click', () => refreshHistory(true));
 $('exportHistory')?.addEventListener('click', exportClaimHistory);
 $('setupOpenSettings')?.addEventListener('click', () => { $('setupWizard')?.classList.add('hidden'); $('setupWizard')?.setAttribute('aria-hidden', 'true'); activateTab('settingsTab'); $('webUsername')?.focus(); });
 $('setupLater')?.addEventListener('click', () => { $('setupWizard')?.classList.add('hidden'); $('setupWizard')?.setAttribute('aria-hidden', 'true'); });
@@ -2590,17 +2777,26 @@ document.addEventListener('keydown', (event) => {
   else if (!event.shiftKey && document.activeElement === last) { first.focus(); event.preventDefault(); }
 });
 
+$('step1OpenSettings')?.addEventListener('click', () => {
+  activateTab('settingsTab');
+  $('webUsername')?.focus();
+});
+
 $('importEstHistory')?.addEventListener('click', async () => {
-  currentProcessStep = 'step1';
-  resetRunUi('step1');
+  const current = await window.cpApp.loadConfig();
+  updateProfileVerification(current.profileVerificationRequired);
   const missing = validateSettingsForStep('step1');
-  if (missing.length) {
-    setStatus('Failed', 'bad', 'step1');
-    const missingMessage = trf('step1.missingSettings', { settings: missing.join(', ') }, 'Missing settings: {settings}. Open User Settings.');
-    setActionLocalized('step1.missingSettings', { settings: missing.join(', ') }, 'Missing settings: {settings}. Open User Settings.', 'step1');
-    log(missingMessage, 'log-late', 'step1');
+  if (missing.length) { showStep1SetupRequired(missing); return; }
+  if ($('step1OpenSettings')) $('step1OpenSettings').hidden = true;
+  if (current.hasTrackingCheckpoint) {
+    setAction(tr('step1.resuming'), 'step1');
+    await startTrackingOnly();
     return;
   }
+  currentProcessStep = 'step1';
+  autoTrackingAfterImport = false;
+  resetRunUi('step1');
+  resetRunUi('step2');
   setStatus('Running', 'warn', 'step1');
   setActionLocalized('step1.exportStarting', {}, 'Exporting EST Desktop history and generating tracking.csv.', 'step1');
 
@@ -2648,6 +2844,7 @@ $('selectAllClaims')?.addEventListener('click', () => {
 $('clearClaimSelection')?.addEventListener('click', () => { step3QueueController.clear(); renderClaimQueue(state.claimQueueItems, true); });
 
 $('stop')?.addEventListener('click', async () => {
+  if (!submissionRunning) return;
   const res = await window.cpApp.requestStop();
   if (res.ok) log(tr('event.stopWaiting', 'Stop requested. Waiting for current item to finish.'), '', 'step3');
 });
@@ -2655,6 +2852,7 @@ $('stop')?.addEventListener('click', async () => {
 document.querySelectorAll('[data-force-stop]').forEach((button) => {
   button.addEventListener('click', async () => {
     const step = button.dataset.forceStop || activeTabId || currentProcessStep || 'step1';
+    if (step === 'step3' && !submissionRunning) return;
     currentProcessStep = step;
     const res = await window.cpApp.forceStop();
     if (res.ok) log(tr('event.forceStopSentShort', 'Force stop sent.'), '', step);
@@ -2712,6 +2910,9 @@ window.cpApp.onBuiltinBrowserVisibilityRequest?.((payload) => {
 });
 
 window.cpApp.onEvent(({ stage, event }) => {
+  if (stage === 'est-history' && event?.type === 'est_complete') {
+    autoTrackingAfterImport = event.outcome !== 'EMPTY' && Number(event.imported || 0) > 0;
+  }
   const message = describeEvent(stage, event);
   const classByType = {
     pin_late: 'log-late', pin_on_time: 'log-on-time', pin_overdue: 'log-not-delivered', pin_overdue_in_transit: 'log-not-delivered',
@@ -2724,7 +2925,19 @@ window.cpApp.onEvent(({ stage, event }) => {
   updateCounters();
 });
 
+rendererEvents.on('backup:restored', () => {
+  state.claimQueueLoaded = false;
+  refreshConfig().then(() => refreshHistory()).then(() => refreshClaimQueue()).catch(() => {});
+});
+
 window.cpApp.onRun((payload) => {
+  if (payload.scheduledAudit && payload.status === 'started') {
+    currentProcessStep = 'step1';
+    autoTrackingAfterImport = false;
+    state.claimQueueLoaded = false;
+    resetRunUi('step1');
+    resetRunUi('step2');
+  }
   const step = currentProcessStep || activeTabId || 'step1';
   const fallbackMessageKeys = {
     step1: { failed: 'step1.runFailed', blocked: 'step1.runBlocked' },
@@ -2788,15 +3001,22 @@ window.cpApp.onRun((payload) => {
     log(payloadMessage, '', step);
   }
   if (step === 'step3' && ['complete', 'complete_with_warnings', 'failed', 'blocked', 'stopped'].includes(payload.status)) {
+    setSubmissionRunning(false);
     deactivateBuiltinBrowser(`run-${payload.status}`).catch(() => {});
   }
   updateCounters();
-  if (['complete', 'complete_with_warnings', 'failed', 'blocked', 'stopped', 'diagnostic_complete'].includes(payload.status)) {
-    refreshHistory().catch(() => {});
-  }
+if (step === 'step1' && ['failed', 'blocked', 'stopped'].includes(payload.status)) autoTrackingAfterImport = false;
+if (step === 'step1' && autoTrackingAfterImport && ['complete', 'complete_with_warnings'].includes(payload.status)) {
+  autoTrackingAfterImport = false;
+  if (!payload.scheduledAudit) window.setTimeout(() => startTrackingOnly(), 0);
+}
+if (['complete', 'complete_with_warnings', 'failed', 'blocked', 'stopped', 'diagnostic_complete'].includes(payload.status)) {
+  refreshHistory().catch(() => {});
+}
 });
 
 window.cpApp.onStage(({ stage, status, code }) => {
+  if (stage === 'submit') setSubmissionRunning(status === 'running');
   const step = stepForStage(stage);
   currentProcessStep = step;
   if (status === 'running') {
@@ -2834,6 +3054,8 @@ guidedSetupController.bind();
 rendererEvents.on('locale:changed', () => guidedSetupController.localize());
 
 initThemePicker();
+mergeTrackingIntoStep1();
+initSavedSecretInputs();
 initStepTabs();
 initLiveLogs();
 initBuiltinBrowserPositionTracking();
@@ -2847,3 +3069,5 @@ $('localeSelect')?.addEventListener('change', async () => {
   if (preferredLocale !== locale) return;
   await applyLocale(locale);
 });
+
+window.tr = tr;

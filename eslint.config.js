@@ -38,6 +38,7 @@ module.exports = [
   {
     files: [
       "main.js",
+      "main/**/*.js",
       "preload.js",
       "lib/**/*.js",
       "scripts/**/*.js",
@@ -62,7 +63,7 @@ module.exports = [
     },
   },
   {
-    files: ["renderer.js"],
+    files: ["renderer.js", "renderer/**/*.js"],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: "script",
@@ -82,6 +83,8 @@ module.exports = [
         clearInterval: "readonly",
         console: "readonly",
         Intl: "readonly",
+        FormData: "readonly",
+        module: "readonly",
       },
     },
     rules: {

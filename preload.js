@@ -18,6 +18,8 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('cpApp', {
+  getSchedules: () => ipcRenderer.invoke('schedules:get'),
+  saveSchedule: input => ipcRenderer.invoke('schedules:save', input),
   loadConfig: () => ipcRenderer.invoke('config:load'),
   saveConfig: config => ipcRenderer.invoke('config:save', config),
   clearTrackingApiCredentials: options => ipcRenderer.invoke('credentials:clearTrackingApi', options),

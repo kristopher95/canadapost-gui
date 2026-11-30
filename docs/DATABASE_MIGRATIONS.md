@@ -1,6 +1,6 @@
 # Database migrations and recovery
 
-The SQLite schema is forward-only and currently uses schema version 8. `lib/database-migrations.js` owns the ordered migration manifest; `lib/claim-database.js` owns runtime initialization and verified backups. `PRAGMA user_version` is a progress marker, not proof that schema objects exist.
+The SQLite schema is forward-only and currently uses schema version 9. `lib/database-migrations.js` owns the ordered migration manifest; `lib/claim-database.js` owns runtime initialization and verified backups. `PRAGMA user_version` is a progress marker, not proof that schema objects exist.
 
 ## Ordered reconciliation
 
@@ -20,7 +20,7 @@ Every startup migration inspects `sqlite_master`, `PRAGMA table_info`, and index
 
 This order guarantees that `classification_records` exists before any `ALTER`, index, trigger, or foreign-key-dependent table operation that uses it. A named object with an incompatible type, column set, index definition, or trigger definition is rejected; `IF NOT EXISTS` is not used to conceal an incompatible schema.
 
-All required changes and the final `PRAGMA user_version = 8` execute in one `BEGIN IMMEDIATE` transaction. The version is written only after every ordered step succeeds. Any failure rolls back the complete transaction and retains the incoming version and rows. `PRAGMA integrity_check` and `PRAGMA foreign_key_check` must pass before commit. A repeat startup on a valid version-8 schema is a read-only no-op apart from normal SQLite connection configuration.
+All required changes and the final `PRAGMA user_version = 9` execute in one `BEGIN IMMEDIATE` transaction. The version is written only after every ordered step succeeds. Any failure rolls back the complete transaction and retains the incoming version and rows. `PRAGMA integrity_check` and `PRAGMA foreign_key_check` must pass before commit. A repeat startup on a valid version-9 schema is a read-only no-op apart from normal SQLite connection configuration.
 
 ## Supported historical and interrupted states
 
@@ -70,3 +70,7 @@ When accepted, bootstrap calls `app.setPath` for `userData`, Chromium `sessionDa
 An isolated copied profile follows the normal schema-8 startup path. A profile requiring reconciliation receives one verified timestamped pre-migration backup in its own `database-backups` directory. A successful second startup sees the complete schema, creates no additional migration backup, and retains all rows. Isolated startup never performs the normal repository-to-profile legacy copy and never copies anything to the original Electron profile. The window is visibly marked, live claim/browser/update/export/restore actions are disabled, and the selected canonical path appears in the persistent support banner.
 
 Automated validation uses only temporary synthetic profiles. `tests/user-data-bootstrap-test.js` covers bootstrap ordering, rejection and containment rules plus the first/second schema migration. `scripts/smoke-packaged-isolated-profile.js` invokes the packaged Electron entry point in a headless probe branch, verifies production startup and schema/row preservation twice, checks an independent synthetic default-profile sentinel byte-for-byte, and exercises packaged rejection paths without opening a window.
+
+## Product-pass schema 9
+
+The additive migration adds `claim_outcomes` and `tracking_cache` after their shipment/classification/attempt parents. Outcomes retain account, shipment, claim-attempt and confirmation identity, evidence and nullable integer amounts. An append-only update trigger and unique evidence key protect outcome history. Cache rows are replaceable and tied to the current completed promoted classification. Scoped privacy deletion includes both tables. Existing classifications and legacy financial entries are not converted into verified outcomes. The `business_profile_v1` metadata is created only through explicit ownership verification, never during migration.

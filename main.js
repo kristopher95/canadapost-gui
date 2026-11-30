@@ -38,7 +38,16 @@ const { validateWorkerEvent } = require('./lib/ipc-contracts');
 const { shipmentHistoryRangeForRun } = require('./lib/shipment-history-range');
 const supportBundle = require('./lib/support-bundle');
 const { resolveOwnedRegularFile } = require('./lib/path-confinement');
-const registerIpcHandler = createFocusedRegistrar(ipcMain);
+const accountProfile = require('./lib/account-profile');
+const accountChannels = new Set(['est:importHistory', 'history:import', 'run:start', 'tracking:run', 'submit:run', 'browser:prepareBuiltin', 'browser:showBuiltin']);
+const registerIpcHandler = createFocusedRegistrar(ipcMain, (channel, payload) => {
+  if (['scheduled_audit', 'backup_creation', 'backup_restore'].some(operation => operationCoordinator.hasActive(operation)) && (accountChannels.has(channel) || ['config:save', 'credentials:clearTrackingApi'].includes(channel))) {
+    return { ok: false, code: 'SCHEDULE_BUSY', error: localizedText('product.SCHEDULE_BUSY') };
+  }
+  if (!accountChannels.has(channel)) return;
+  try { accountProfile.assertIdentity(DB_PATH, { ...readConfig(), ...payload }); }
+  catch (error) { return { ok: false, code: error.message, error: localizedText(`profile.${error.message}`) }; }
+});
 
 const { ROOT, DATA_DIR, LOG_DIR, USER_DATA_ROOT } = storage;
 const USER_DATA_PROFILE = userDataBootstrap.getState();
@@ -155,7 +164,6 @@ let startupFailureHandled = false;
 let activeStep3DiagnosticsDir = '';
 let latestStep3DiagnosticsDir = '';
 let lastBrowserBoundsDiagnosticAt = 0;
-let pendingRestorePath = '';
 let updateRecovery = Object.freeze({ pending: false });
 
 const setupAssistantController = createSetupAssistantController({
@@ -256,24 +264,53 @@ function stopActiveChildForShutdown() {
   if (typeof timer.unref === 'function') timer.unref();
 }
 
-function destroyBuiltinBrowserView() {
-  if (!builtinBrowserView) return;
-  const identityHash = builtinBrowserTargetPublication?.webContentsIdentityHash
-    || targetIdentityHash(`${builtinBrowserView.webContents?.id || ''}:${builtinBrowserTargetNonce}`);
-  appendStep3ElectronDiagnostic('browser-target-destroyed', { webContentsIdentityHash: identityHash, generation: builtinBrowserGeneration });
+function safeBuiltinBrowserWebContents(view = builtinBrowserView) {
+  if (!view) return null;
   try {
-    if (win && !win.isDestroyed() && childViewIndex(builtinBrowserView) >= 0) win.contentView.removeChildView(builtinBrowserView);
-  } catch (_) {}
-  try {
-    if (!builtinBrowserView.webContents.isDestroyed()) builtinBrowserView.webContents.close({ waitForBeforeUnload: false });
+    const contents = view.webContents;
+    if (!contents || contents.isDestroyed()) return null;
+    return contents;
   } catch (_) {
-    try { builtinBrowserView.webContents.destroy(); } catch (_) {}
+    return null;
   }
+}
+
+function resetBuiltinBrowserViewState(reason = 'destroyed') {
   builtinBrowserView = null;
   builtinBrowserAttached = false;
   builtinBrowserTargetNonce = '';
   builtinBrowserTargetPublication = null;
-  builtinBrowserDisplayState = Object.freeze({ visible: false, attached: false, reason: 'destroyed', appliedBounds: { x: 0, y: 0, width: 0, height: 0 } });
+  builtinBrowserDisplayState = Object.freeze({ visible: false, attached: false, reason, appliedBounds: { x: 0, y: 0, width: 0, height: 0 } });
+}
+
+function releaseBuiltinBrowserViewAfterWindowClosed() {
+  // BrowserWindow destruction already destroys child WebContentsViews.
+  // Never touch the native view again from the `closed` callback.
+  resetBuiltinBrowserViewState('window-closed');
+}
+
+function destroyBuiltinBrowserView() {
+  const view = builtinBrowserView;
+  if (!view) return;
+  if (!win || win.isDestroyed()) {
+    releaseBuiltinBrowserViewAfterWindowClosed();
+    return;
+  }
+  const contents = safeBuiltinBrowserWebContents(view);
+  const identityHash = builtinBrowserTargetPublication?.webContentsIdentityHash
+    || targetIdentityHash(`${contents?.id || ''}:${builtinBrowserTargetNonce}`);
+  appendStep3ElectronDiagnostic('browser-target-destroyed', { webContentsIdentityHash: identityHash, generation: builtinBrowserGeneration });
+  try {
+    if (childViewIndex(view) >= 0) win.contentView.removeChildView(view);
+  } catch (_) {}
+  if (contents) {
+    try {
+      contents.close({ waitForBeforeUnload: false });
+    } catch (_) {
+      try { contents.destroy(); } catch (_) {}
+    }
+  }
+  resetBuiltinBrowserViewState('destroyed');
   emitBrowserDisplayState(browserDisplaySnapshot());
 }
 
@@ -356,7 +393,7 @@ function createWindow() {
   win.on('closed', () => {
     stopActiveChildForShutdown();
     setupAssistantController.closeSetupAssistant('renderer-window-closed').catch(() => {});
-    destroyBuiltinBrowserView();
+    releaseBuiltinBrowserViewAfterWindowClosed();
     win = null;
   });
   win.loadFile('index.html');
@@ -389,18 +426,31 @@ function browserContentBounds() {
 }
 
 function childViewIndex(view = builtinBrowserView) {
-  const children = win?.contentView?.children;
-  return Array.isArray(children) && view ? children.indexOf(view) : -1;
+  if (!view || !win) return -1;
+  try {
+    if (win.isDestroyed()) return -1;
+    const children = win.contentView?.children;
+    return Array.isArray(children) ? children.indexOf(view) : -1;
+  } catch (_) {
+    return -1;
+  }
 }
 
 function browserDisplaySnapshot(overrides = {}) {
-  const bounds = builtinBrowserView && !builtinBrowserView.webContents.isDestroyed()
-    ? normalizeBounds(builtinBrowserView.getBounds())
-    : { x: 0, y: 0, width: 0, height: 0 };
+  const view = builtinBrowserView;
+  const contents = safeBuiltinBrowserWebContents(view);
+  let bounds = { x: 0, y: 0, width: 0, height: 0 };
+  if (view && contents) {
+    try { bounds = normalizeBounds(view.getBounds()); } catch (_) {}
+  }
+  let currentUrl = '';
+  if (contents) {
+    try { currentUrl = contents.getURL(); } catch (_) {}
+  }
   return {
     ok: true,
-    created: Boolean(builtinBrowserView),
-    destroyed: Boolean(builtinBrowserView?.webContents?.isDestroyed()),
+    created: Boolean(view),
+    destroyed: Boolean(view && !contents),
     attached: builtinBrowserAttached,
     visible: Boolean(builtinBrowserDisplayState.visible),
     reason: builtinBrowserDisplayState.reason || 'unknown',
@@ -409,9 +459,7 @@ function browserDisplaySnapshot(overrides = {}) {
     targetAttached: Boolean(builtinBrowserTargetPublication),
     webContentsIdentityHash: builtinBrowserTargetPublication?.webContentsIdentityHash || '',
     targetIdHash: builtinBrowserTargetPublication?.targetIdHash || '',
-    currentUrl: builtinBrowserView?.webContents && !builtinBrowserView.webContents.isDestroyed()
-      ? builtinBrowserView.webContents.getURL()
-      : '',
+    currentUrl,
     ...overrides
   };
 }
@@ -1567,6 +1615,7 @@ registerIpcHandler('tracking:discardIncomplete', async (_event, payload = {}) =>
   if (activeChild) return { ok: false, error: 'Stop the active process before discarding an incomplete Step 2 run.' };
   return operationCoordinator.run('authoritative_data_mutation', async () => {
     const result = claimDb.discardIncompleteTrackingRun(DB_PATH);
+    fs.rmSync(path.join(DATA_DIR, 'tracking-checkpoint.json'), { force: true });
     if (!result.discarded) return { ok: true, ...result, messageKey: 'step2.noIncomplete', message: 'No incomplete Step 2 run was found.' };
     const fileRestore = restorePreviousTextFiles(path.join(DATA_DIR, 'tracking-runs', `run-${result.runId}`), DATA_DIR);
     return {
@@ -1730,6 +1779,7 @@ registerIpcHandler('config:load', () => {
     dashboard: claimDb.dashboard(DB_PATH),
     reconciliationCount: claimDb.listReconciliation(DB_PATH, 10000).length,
     hasTrackingCsv: fs.existsSync(path.join(DATA_DIR, 'tracking.csv')),
+    hasTrackingCheckpoint: fs.existsSync(path.join(DATA_DIR, 'tracking-checkpoint.json')),
     hasClaimsCsv: fs.existsSync(path.join(DATA_DIR, 'claims.csv')),
     hasUserIni: fs.existsSync(path.join(DATA_DIR, 'user.ini')) || fs.existsSync(path.join(ROOT, 'user.ini')),
     hasTrackingApiCredentials: storage.trackingApiCredentialsStored(),
@@ -1747,6 +1797,8 @@ registerIpcHandler('config:load', () => {
     appVersion: APP_VERSION,
     signedBuild: false,
     isolatedTestMode: USER_DATA_PROFILE.active,
+    profileVerificationRequired: !accountProfile.readIdentity(DB_PATH),
+    submissionRunning: Boolean(activeChild && activeStage === 'submit'),
     isolatedUserDataPath: USER_DATA_PROFILE.active ? USER_DATA_PROFILE.userDataRoot : '',
     liveSubmissionEnabled: !USER_DATA_PROFILE.active,
     updateActionsEnabled: !USER_DATA_PROFILE.active,
@@ -1776,6 +1828,11 @@ registerIpcHandler('config:save', (_event, input = {}) => {
     }
     input = { ...input, estCustomerNumber: customerNumber.normalized };
   }
+  try {
+    const nextIdentity = { ...existing, ...input };
+    if (accountProfile.readIdentity(DB_PATH)) accountProfile.assertIdentity(DB_PATH, nextIdentity);
+    else if (input.profileVerified === true) accountProfile.bindIdentity(DB_PATH, nextIdentity, true);
+  } catch (error) { return { ok: false, code: error.message, error: localizedText(`profile.${error.message}`) }; }
   const sanitized = storage.sanitizeConfig(input);
   delete sanitized.apiEnvironment;
   sanitized.trackingApiEnvironment = runtimeTrackingEnvironment(input.trackingApiEnvironment || existing.trackingApiEnvironment);
@@ -1826,6 +1883,7 @@ registerIpcHandler('config:save', (_event, input = {}) => {
   }
   return {
     ok: true,
+    profileVerificationRequired: !accountProfile.readIdentity(DB_PATH),
     passwordStored: credentialResult.stored,
     passwordCredentialUpdated: credentialResult.updated === true,
     trackingApiCredentialsStored: trackingApiResult.stored,
@@ -1917,6 +1975,29 @@ registerIpcHandler('evidence:open', async (_event, filePath) => {
 
 
 
+require('./main/schedules').registerSchedules({
+  register: registerIpcHandler, root: USER_DATA_ROOT, dbPath: DB_PATH, dataDir: DATA_DIR, readConfig,
+  coordinator: operationCoordinator, dialog, windowProvider: () => win, ready: () => databaseReady,
+  isolated: USER_DATA_PROFILE.active, tr: localizedText,
+  runAudit: () => require('./lib/local-scheduler').runFullAudit({
+    checkReady: () => {
+      if (USER_DATA_PROFILE.active || activeChild) return { ok: false, error: 'SCHEDULE_BUSY' };
+      const config = readConfig();
+      accountProfile.assertIdentity(DB_PATH, config);
+      if (!config.rememberSettings || !config.webUsername || !storage.passwordStored()) return { ok: false, error: 'SCHEDULE_WEB_CREDENTIALS_REQUIRED' };
+      const environment = runtimeTrackingEnvironment(config.trackingApiEnvironment);
+      if (!trackingDiagnosticGateSatisfied(config, environment)) return { ok: false, error: 'SCHEDULE_DIAGNOSTIC_REQUIRED' };
+      if (!ensureTrackingApiCredentials(environment).ok) return { ok: false, error: 'SCHEDULE_DIAGNOSTIC_REQUIRED' };
+      return { ok: true };
+    },
+    hasCheckpoint: () => fs.existsSync(path.join(DATA_DIR, 'tracking-checkpoint.json')),
+    stopRequested: () => fs.existsSync(STOP_FILE),
+    importShipments: () => runEstHistory(null, { estWorkgroup: '', estMobo: '-2', estCategoryGroup: 'SHP', estFileTypes: '1,2', developerMode: false }, true),
+    trackShipments: () => runTracking(null, { fresh: true, developerMode: false }, true)
+  })
+});
+
+
 registerIpcHandler('dashboard:get', () => {
   ensureDirs();
   return { ok: true, dashboard: claimDb.dashboard(DB_PATH), integrity: claimDb.integrityCheck(DB_PATH) };
@@ -1924,7 +2005,7 @@ registerIpcHandler('dashboard:get', () => {
 
 registerIpcHandler('history:list', (_event, options = {}) => {
   ensureDirs();
-  return { ok: true, items: claimDb.listClaimHistory(DB_PATH, options) };
+  return { ok: true, ...claimDb.listClaimHistory(DB_PATH, { ...options, withSummary: true }) };
 });
 
 registerIpcHandler('history:export', async () => {
@@ -1942,7 +2023,7 @@ registerIpcHandler('history:export', async () => {
 registerIpcHandler('reconciliation:update', async (_event, payload = {}) => {
   try {
     return await operationCoordinator.run('authoritative_data_mutation', async () => {
-      const item = claimDb.reconcileAttempt(DB_PATH, payload.attemptId, String(payload.action || ''), String(payload.note || ''), String(payload.confirmationNumber || ''));
+      const item = claimDb.reconcileAttempt(DB_PATH, payload.attemptId, String(payload.action || ''), String(payload.note || ''), String(payload.confirmationNumber || ''), payload);
       return { ok: true, item, reconciliationCount: claimDb.listReconciliation(DB_PATH, 10000).length };
     });
   } catch (error) {
@@ -1955,14 +2036,16 @@ registerIpcHandler('backup:create', async (_event, payload = {}) => {
   ensureDirs();
   const password = typeof payload.password === 'string' ? payload.password : '';
   if (password.length < 12 || password.length > 1024) return { ok: false, error: 'Use a backup password of at least 12 characters.' };
-  const result = await dialog.showSaveDialog(win, {
-    title: localizedText('dialog.createBackup.title', {}, 'Create Canada Post Claim Runner backup'),
-    defaultPath: path.join(app.getPath('documents'), `canadapost-claim-runner-backup-${new Date().toISOString().slice(0, 10)}.cpcrbackup`),
-    filters: [{ name: localizedText('dialog.encryptedBackups', {}, 'Encrypted Claim Runner backups'), extensions: ['cpcrbackup'] }]
-  });
-  if (result.canceled || !result.filePath) return { ok: false, canceled: true };
-  const operationToken = operationCoordinator.begin('backup_creation');
+  let operationToken = '';
   try {
+    operationToken = operationCoordinator.begin('backup_creation');
+    const result = await dialog.showSaveDialog(win, {
+      title: localizedText('dialog.createBackup.title', {}, 'Create Canada Post Claim Runner backup'),
+      defaultPath: path.join(app.getPath('documents'), `canadapost-claim-runner-backup-${new Date().toISOString().slice(0, 10)}.cpcrbackup`),
+      filters: [{ name: localizedText('dialog.encryptedBackups', {}, 'Encrypted Claim Runner backups'), extensions: ['cpcrbackup'] }]
+    });
+    if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+    if (!result.filePath.toLowerCase().endsWith('.cpcrbackup')) return { ok: false, error: localizedText('backup.extensionRequired') };
     await encryptedBackup.createEncryptedBackup({
       dbPath: DB_PATH,
       dataDir: DATA_DIR,
@@ -1977,7 +2060,7 @@ registerIpcHandler('backup:create', async (_event, payload = {}) => {
   } catch (error) {
     return { ok: false, error: error.message };
   } finally {
-    operationCoordinator.end(operationToken);
+    if (operationToken) operationCoordinator.end(operationToken);
   }
 });
 
@@ -1985,7 +2068,9 @@ registerIpcHandler('backup:restore', async (_event, payload = {}) => {
   if (USER_DATA_PROFILE.active) return { ok: false, error: 'Backup restore is disabled while isolated test data is active.' };
   ensureDirs();
   if (activeChild) return { ok: false, error: 'Stop the active process before restoring a backup.' };
-  if (!pendingRestorePath) {
+  let operationToken = '';
+  try {
+    operationToken = operationCoordinator.begin('backup_restore');
     const result = await dialog.showOpenDialog(win, {
       title: localizedText('dialog.restoreBackup.title', {}, 'Restore Canada Post Claim Runner backup'),
       properties: ['openFile'],
@@ -1995,11 +2080,17 @@ registerIpcHandler('backup:restore', async (_event, payload = {}) => {
       ]
     });
     if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
-    pendingRestorePath = result.filePaths[0];
-  }
-  let operationToken = '';
-  try {
-    const encrypted = encryptedBackup.isEncryptedBackup(pendingRestorePath);
+    const source = result.filePaths[0];
+    const confirmation = await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: [localizedText('action.cancel'), localizedText('backup.restoreNow')],
+      defaultId: 0, cancelId: 0,
+      title: localizedText('dialog.restoreBackup.title'),
+      message: localizedText('backup.restoreConfirm'),
+      detail: localizedText('backup.restoreWarning')
+    });
+    if (confirmation.response !== 1) return { ok: false, canceled: true };
+    const encrypted = encryptedBackup.isEncryptedBackup(source);
     if (encrypted && (typeof payload.password !== 'string' || !payload.password)) return { ok: false, passwordRequired: true };
     if (!encrypted) {
       const warning = await dialog.showMessageBox(win, {
@@ -2008,27 +2099,24 @@ registerIpcHandler('backup:restore', async (_event, payload = {}) => {
         message: localizedText('dialog.legacy.message', {}, 'This legacy ZIP is not encrypted or authenticated.'),
         detail: localizedText('dialog.legacy.detail', {}, 'Only restore it if you trust its source. A rollback copy will be retained.')
       });
-      if (warning.response !== 1) { pendingRestorePath = ''; return { ok: false, canceled: true }; }
+      if (warning.response !== 1) { return { ok: false, canceled: true }; }
     }
     const restoreOptions = {
-      source: pendingRestorePath,
+      source,
       dbPath: DB_PATH,
       dataDir: DATA_DIR,
       tempDirectory: BACKUP_RESTORE_TEMP_DIR,
       configWriter: restoredSettings => writeConfig({ ...readConfig(), ...storage.sanitizeConfig(restoredSettings) })
     };
-    operationToken = operationCoordinator.begin('backup_restore');
     const restored = encrypted
       ? encryptedBackup.restoreEncryptedBackup({ ...restoreOptions, password: payload.password })
       : archiveTools.restoreBackup(restoreOptions);
     claimDb.markInterruptedAttempts(DB_PATH);
     claimDb.quarantineLegacyDryRunReadyAttempts(DB_PATH);
     claimDb.recordAuditEvent(DB_PATH, 'backup_restored', { encrypted, legacyWarningShown: !encrypted });
-    pendingRestorePath = '';
     return { ...restored, encrypted, legacy: !encrypted, dashboard: claimDb.dashboard(DB_PATH) };
   } catch (error) {
-    if (!/password may be wrong/i.test(error.message)) pendingRestorePath = '';
-    return { ok: false, error: error.message };
+    return { ok: false, error: localizedText(`product.${error.message}`, {}, error.message) };
   } finally {
     if (operationToken) operationCoordinator.end(operationToken);
   }
@@ -2066,7 +2154,7 @@ registerIpcHandler('privacy:delete', (_event, payload = {}) => {
   }
   const operationToken = operationCoordinator.begin('privacy_deletion');
   try {
-    return privacyDeletion.deleteData({
+    const result = privacyDeletion.deleteData({
       dbPath: DB_PATH,
       scope: validatedPrivacyScope(payload),
       locale: i18n.normalizeLocale(payload.locale),
@@ -2076,9 +2164,11 @@ registerIpcHandler('privacy:delete', (_event, payload = {}) => {
       applicationVersion: APP_VERSION,
       operationId: crypto.randomUUID(),
       ownedRoots: [DATA_DIR, LOG_DIR],
+      extraOwnedFiles: [path.join(DATA_DIR, 'tracking-checkpoint.json'), path.join(DATA_DIR, 'tracking-checkpoint.json.tmp')],
       transactionRoot: path.join(USER_DATA_ROOT, 'tmp', 'privacy-deletion'),
       receiptDirectory: path.join(USER_DATA_ROOT, 'privacy-receipts')
     });
+    return result;
   } catch (_error) {
     return { ok: false, error: localizedText('privacy.deleteFailed', {}, 'PRIVACY_DELETION_FAILED'), code: 'PRIVACY_DELETION_FAILED' };
   } finally {
@@ -2135,7 +2225,7 @@ registerIpcHandler('diagnostics:create', async (_event, payload = {}) => {
   }
 });
 
-registerIpcHandler('est:importHistory', async (_event, options = {}) => {
+async function runEstHistory(_event, options = {}, scheduledAudit = false) {
   ensureDirs();
 
   if (activeChild) {
@@ -2188,8 +2278,10 @@ registerIpcHandler('est:importHistory', async (_event, options = {}) => {
     estFileTypes: estEnv.EST_FILETYPES,
     developerMode: boolFromOption(estEnv.DEVELOPER_MODE)
   }, options, claimEnvForSave);
-  writeConfig(nextConfig);
-  persistPasswordFromOptions(options, nextConfig);
+  if (!scheduledAudit) {
+    writeConfig(nextConfig);
+    persistPasswordFromOptions(options, nextConfig);
+  }
 
   const logPath = path.join(LOG_DIR, `est-history-import-${timestamp()}.log`);
 
@@ -2207,7 +2299,7 @@ registerIpcHandler('est:importHistory', async (_event, options = {}) => {
     stdinJson: { username: credentials.username, password: credentials.password }
   }, 'est-history', logPath, {
     onSpawn: () => {
-      emit('run', { status: 'started', logPath });
+      emit('run', { status: 'started', logPath, scheduledAudit });
       appendLog(logPath, `Canada Post EST Desktop history export started ${new Date().toISOString()}\nEST export version: ${EST_HISTORY_EXPORT_VERSION}\n`);
     }
   });
@@ -2217,32 +2309,44 @@ registerIpcHandler('est:importHistory', async (_event, options = {}) => {
     return { ok: false, error: failed.error?.message || 'EST Desktop history worker could not be started.' };
   }
 
-  (async () => {
+  const completion = (async () => {
     try {
       const importResult = await importProcess;
+      if (fs.existsSync(STOP_FILE)) {
+        emit('run', { status: 'stopped', logPath, scheduledAudit });
+        return { ok: false, error: 'SCHEDULE_AUDIT_STOPPED' };
+      }
       if (!importResult.ok) {
         const workerError = importResult.lastEventsByType?.error;
         const message = workerError?.message || `EST Desktop history export failed with code ${importResult.code}.`;
-        emit('run', { status: 'failed', message, logPath });
-        return;
+        emit('run', { status: 'failed', message, logPath, scheduledAudit });
+        return { ok: false, error: 'SCHEDULE_IMPORT_FAILED' };
       }
       const completed = importResult.lastEventsByType?.est_complete || {};
       if (completed.outcome === 'EMPTY') {
-        emit('run', { status: 'complete', messageKey: 'event.est.empty', message: 'Completed — no EST orders found for the selected date range.', logPath });
-        return;
+        emit('run', { status: 'complete', messageKey: 'event.est.empty', message: 'Completed — no EST orders found for the selected date range.', logPath, scheduledAudit });
+        return { ok: true, empty: true };
+      }
+      if (!['IMPORTED', 'IMPORTED_WITH_WARNINGS', 'IMPORTED_INCOMPLETE'].includes(completed.outcome) || Number(completed.imported || 0) < 1 || completed.trackingCsvPreserved === true) {
+        emit('run', { status: 'failed', messageKey: 'schedule.importFailed', logPath, scheduledAudit });
+        return { ok: false, error: 'SCHEDULE_IMPORT_FAILED' };
       }
       if (completed.outcome === 'IMPORTED_INCOMPLETE') {
-        emit('run', { status: 'complete', messageKey: 'event.est.completedExcluded', messageValues: { count: Number(completed.excluded || 0) }, message: `EST Desktop history export completed with ${Number(completed.excluded || 0)} incomplete row(s) excluded. tracking.csv contains only quality-gated rows.`, logPath });
-        return;
+        emit('run', { status: 'complete', messageKey: 'event.est.completedExcluded', messageValues: { count: Number(completed.excluded || 0) }, message: `EST Desktop history export completed with ${Number(completed.excluded || 0)} incomplete row(s) excluded. tracking.csv contains only quality-gated rows.`, logPath, scheduledAudit });
+        return { ok: true };
       }
-      emit('run', { status: 'complete', messageKey: 'event.est.generated', message: 'EST Desktop history export complete. tracking.csv was generated.', logPath });
+      emit('run', { status: 'complete', messageKey: 'event.est.generated', message: 'EST Desktop history export complete. tracking.csv was generated.', logPath, scheduledAudit });
+      return { ok: true };
     } catch (error) {
-      emit('run', { status: 'failed', message: error.message, logPath });
+      emit('run', { status: 'failed', message: error.message, logPath, scheduledAudit });
+      return { ok: false, error: 'SCHEDULE_IMPORT_FAILED' };
     }
   })();
 
+  if (scheduledAudit) return completion;
   return { ok: true, logPath };
-});
+}
+registerIpcHandler('est:importHistory', (event, options) => runEstHistory(event, options));
 
 registerIpcHandler('history:import', async (_event, options = {}) => {
   ensureDirs();
@@ -2329,7 +2433,7 @@ registerIpcHandler('history:import', async (_event, options = {}) => {
 
 
 
-registerIpcHandler('tracking:run', async (_event, options = {}) => {
+async function runTracking(_event, options = {}, waitForCompletion = false) {
   ensureDirs();
 
   if (activeChild) {
@@ -2374,6 +2478,7 @@ registerIpcHandler('tracking:run', async (_event, options = {}) => {
     STOP_FILE,
     CLAIMS_CSV: path.join(DATA_DIR, 'claims.csv'),
     TRACKING_CSV: trackingCsv,
+    PROFILE_ACCOUNT_ID: accountProfile.assertIdentity(DB_PATH, config).customerNumber,
     TRACKING_REQUEST_INTERVAL_MS: String(DEFAULT_TRACKING_REQUEST_INTERVAL_MS),
     TRACKING_RESOURCE_TIMEOUT_MS: String(normalizeResourceTimeoutMs(config.trackingResourceTimeoutMs, DEFAULT_RESOURCE_TIMEOUT_MS)),
     CANADAPOST_SECRETS_STDIN: '1',
@@ -2411,7 +2516,7 @@ registerIpcHandler('tracking:run', async (_event, options = {}) => {
     return { ok: false, error: failed.error?.message || 'Tracking worker could not be started.' };
   }
 
-  (async () => {
+  const completion = (async () => {
     try {
       const trackingResult = await trackingProcess;
       if (!trackingResult.ok) {
@@ -2456,6 +2561,9 @@ registerIpcHandler('tracking:run', async (_event, options = {}) => {
       if (options.fresh) {
         for (const name of ['processed_pins.txt', 'claim-run-summary.json', 'stop-requested.txt']) fs.rmSync(path.join(DATA_DIR, name), { force: true });
       }
+      if (!waitForCompletion && Number(summary.trackingApiRequestCount || 0) > 0 && readConfig().trackingCredentialRevision) {
+        writeConfig(trackingDiagnosticGate.markSucceeded(readConfig(), trackingApiEnvironment));
+      }
       const counts = [
         `${Number(summary.checked || 0)} shipments`,
         `${Number(summary.cachedOnTimeCount || 0)} cached on-time`,
@@ -2485,8 +2593,14 @@ registerIpcHandler('tracking:run', async (_event, options = {}) => {
     }
   })();
 
+  if (waitForCompletion) {
+    await completion;
+    const latest = claimDb.latestTrackingRun(DB_PATH);
+    return { ok: Boolean(latest && Number(latest.id) === trackingRunId && latest.status === 'complete' && latest.promoted_at), logPath, error: 'SCHEDULE_TRACKING_INCOMPLETE' };
+  }
   return { ok: true, logPath };
-});
+}
+registerIpcHandler('tracking:run', runTracking);
 
 registerIpcHandler('submit:run', async (_event, rawOptions = {}) => {
   if (USER_DATA_PROFILE.active) return { ok: false, error: 'Live claim submission is disabled while isolated test data is active.' };

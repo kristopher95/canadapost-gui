@@ -51,8 +51,10 @@ try {
   let queue = claimDb.listReconciliation(dbPath, 100, 3);
   assert.strictEqual(queue.length, 1);
   assert.strictEqual(queue[0].status, 'failed');
-  assert.strictEqual(claimDb.listClaimHistory(dbPath).find(item => item.id === queue[0].id).needsAttention, true,
-    'a max-attempt failure must be marked for inline History attention');
+  const failedHistoryItem = claimDb.listClaimHistory(dbPath).find(item => item.id === queue[0].id);
+  assert.strictEqual(failedHistoryItem.status, 'failed');
+  assert.strictEqual(failedHistoryItem.needsAttention, false,
+    'a failed claim must remain Failed rather than also being counted as Needs attention');
 
   claimDb.reconcileAttempt(dbPath, queue[0].id, 'retry', 'Verified not submitted remotely.');
   assert.strictEqual(claimDb.canAutomaticallyAttempt(dbPath, '1234567890123456', 3).allowed, true);
@@ -67,7 +69,7 @@ try {
   assert.ok(unknown);
   assert.strictEqual(claimDb.listClaimHistory(dbPath).find(item => item.id === unknown.id).needsAttention, true,
     'an unknown latest attempt must be marked for inline History attention');
-  claimDb.reconcileAttempt(dbPath, unknown.id, 'submitted', 'Confirmed in Canada Post.', 'TICKET-999');
+  claimDb.reconcileAttempt(dbPath, unknown.id, 'submitted', 'Confirmed in Canada Post.', 'TICKET-999', { verified: true });
   const manual = claimDb.latestAttemptState(dbPath, '9999999999999999');
   assert.strictEqual(manual.status, 'submitted_manual');
   assert.strictEqual(manual.confirmation_number, 'TICKET-999');
@@ -124,7 +126,7 @@ try {
 
   const policyClaim = {
     trackingNumber: 'POLICY1', serviceCode: 'DOM.XP', shipmentDate: '2026-06-01',
-    expectedDeliveryDate: '2026-06-03', firstAttemptDate: '2026-06-04', actualDeliveryDate: '2026-06-04',
+    expectedDeliveryDate: '2026-06-03', originalExpectedDeliveryDate: '2026-06-03', firstAttemptDate: '2026-06-04', actualDeliveryDate: '2026-06-04',
     destinationProvince: 'ON', sender: { name: 'Synthetic Sender', address: '1 Test St', city: 'Ottawa', province: 'ON', postalCode: 'K1A0B1' },
     contact: { name: 'Synthetic Operator', email: 'operator@example.invalid' }, claimEvidence: ['fixture']
   };
@@ -177,7 +179,7 @@ try {
   assert.strictEqual(savedEvents.eventIds.length, canonicalShipment.normalizedEvents.length);
   assert.deepStrictEqual(claimDb.withDatabase(dbPath, db => db.prepare('SELECT DISTINCT raw_json FROM tracking_events WHERE shipment_id = ?').all(savedEvents.shipmentId)).map(item => item.raw_json), ['{}']);
 
-  const needsReview = classifyEligibility({ ...policyClaim, expectedDeliveryDate: '' }, { asOf: '2026-06-10', classificationTimestamp: '2026-06-10T13:00:00Z' });
+  const needsReview = classifyEligibility({ ...policyClaim, expectedDeliveryDate: '', originalExpectedDeliveryDate: '' }, { asOf: '2026-06-10', classificationTimestamp: '2026-06-10T13:00:00Z' });
   assert.strictEqual(needsReview.classification, 'REVIEW_REQUIRED');
   const legacyReviewCount = claimDb.withDatabase(dbPath, db => Number(db.prepare('SELECT COUNT(*) AS n FROM manual_reviews').get().n));
   claimDb.recordClassification(dbPath, policyClaim.trackingNumber, needsReview, { ...policyClaim, contact: {} });
