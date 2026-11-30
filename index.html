@@ -92,7 +92,10 @@
             <div class="field">
               <label for="estCustomerNumber" data-i18n="settings.est.customerNumber"></label>
               <input id="estCustomerNumber" type="text" data-i18n-placeholder="placeholder.customerNumber" data-i18n-aria-label="settings.est.customerNumber" autocomplete="off" />
-              <label><input id="profileVerified" type="checkbox" /> <span data-i18n="profile.verify"></span></label>
+            </div>
+            <div id="profileVerification" hidden>
+              <div class="check-row"><label for="profileVerified"><input id="profileVerified" type="checkbox" aria-describedby="profileVerificationHelp" /><span data-i18n="profile.verify"></span></label></div>
+              <p id="profileVerificationHelp" class="settings-note" data-i18n="profile.verifyHelp"></p>
             </div>
           </div>
 
@@ -149,36 +152,65 @@
               <input id="claimContactEmail" type="email" data-i18n-placeholder="placeholder.email" />
             </div>
           </div>
+          <details id="schedulePanel" class="feature-panel wide">
+            <summary data-i18n="schedule.title"></summary>
+            <div class="feature-panel-body">
+              <p class="settings-note" data-i18n="schedule.description"></p>
+              <div class="schedule-panels">
+                <section class="settings-section" aria-labelledby="auditScheduleTitle">
+                  <h3 id="auditScheduleTitle" data-i18n="schedule.audit"></h3>
+                  <p class="settings-note" data-i18n="schedule.auditHelp"></p>
+                  <div class="field">
+                    <label for="auditCadence" data-i18n="schedule.frequency"></label>
+                    <select id="auditCadence">
+                      <option value="off" data-i18n="schedule.off"></option>
+                      <option value="daily" data-i18n="schedule.daily"></option>
+                      <option value="weekly" data-i18n="schedule.weekly"></option>
+                    </select>
+                  </div>
+                  <p id="auditScheduleStatus" class="settings-note" role="status" hidden></p>
+                  <button id="auditScheduleSave" class="secondary" type="button" data-i18n="schedule.save" disabled></button>
+                </section>
+                <section class="settings-section" aria-labelledby="backupScheduleTitle">
+                  <h3 id="backupScheduleTitle" data-i18n="schedule.backup"></h3>
+                  <div class="field">
+                    <label for="backupCadence" data-i18n="schedule.frequency"></label>
+                    <select id="backupCadence">
+                      <option value="off" data-i18n="schedule.off"></option>
+                      <option value="daily" data-i18n="schedule.daily"></option>
+                      <option value="weekly" data-i18n="schedule.weekly"></option>
+                    </select>
+                  </div>
+                  <div id="backupScheduleOptions" class="feature-panel-body" hidden>
+                    <div class="field">
+                      <label for="scheduledBackupPassword" data-i18n="schedule.password"></label>
+                      <input id="scheduledBackupPassword" type="password" autocomplete="off" minlength="12" maxlength="1024" aria-describedby="backupPasswordHelp" disabled />
+                    </div>
+                    <p id="backupPasswordHelp" class="settings-note" data-i18n="schedule.passwordHelp"></p>
+                    <p id="backupUnlockStatus" class="settings-note" role="status"></p>
+                    <div class="field">
+                      <label for="backupRetention" data-i18n="schedule.retention"></label>
+                      <input id="backupRetention" type="number" min="1" max="365" value="7" disabled />
+                    </div>
+                    <div class="check-row"><label for="backupChooseDestination"><input id="backupChooseDestination" type="checkbox" disabled /><span data-i18n="schedule.destination"></span></label></div>
+                    <p id="backupDestination" class="settings-note"></p>
+                  </div>
+                  <p id="backupScheduleStatus" class="settings-note" role="status" hidden></p>
+                  <button id="backupScheduleSave" class="secondary" type="button" data-i18n="schedule.save" disabled></button>
+                </section>
+              </div>
+              <p id="scheduleStatus" class="settings-note" role="status"></p>
+            </div>
+          </details>
           <div class="settings-section wide">
             <button id="saveUserSettings" class="success" type="button" data-i18n="settings.save"></button>
             <div class="settings-footer-actions">
               <button id="checkForUpdates" class="secondary" type="button" data-i18n="update.check"></button>
               <div class="app-version"><span data-i18n="app.version"></span> <strong id="appVersion"></strong></div>
             </div>
+            <footer class="settings-footer"><p class="settings-note" data-i18n="app.independent"></p></footer>
           </div>
         </div>
-        <p class="muted" data-i18n="app.independent"></p>
-        <details id="schedulePanel">
-          <summary data-i18n="schedule.title"></summary>
-          <p data-i18n="schedule.description"></p>
-          <label><span data-i18n="schedule.audit"></span><select id="auditCadence">
-            <option value="off" data-i18n="schedule.off"></option>
-            <option value="daily" data-i18n="schedule.daily"></option>
-            <option value="weekly" data-i18n="schedule.weekly"></option>
-          </select></label>
-          <button id="auditScheduleSave" type="button" data-i18n="schedule.save"></button>
-          <label><span data-i18n="schedule.backup"></span><select id="backupCadence">
-            <option value="off" data-i18n="schedule.off"></option>
-            <option value="daily" data-i18n="schedule.daily"></option>
-            <option value="weekly" data-i18n="schedule.weekly"></option>
-          </select></label>
-          <p data-i18n="schedule.passwordHelp"></p>
-          <label><span data-i18n="schedule.password"></span><input id="scheduledBackupPassword" type="password" autocomplete="off" minlength="12" maxlength="1024" /></label>
-          <label><span data-i18n="schedule.retention"></span><input id="backupRetention" type="number" min="1" max="365" value="7" /></label>
-          <label><input id="backupChooseDestination" type="checkbox" /><span data-i18n="schedule.destination"></span></label>
-          <button id="backupScheduleSave" type="button" data-i18n="schedule.save"></button>
-          <div id="scheduleStatus" role="status"></div>
-        </details>
 
       </section>
       <section id="step1" class="tab-panel step-panel" role="tabpanel" aria-labelledby="tabStep1">
@@ -225,6 +257,7 @@
               </div>
             </div>
             <div class="current-action" id="step1CurrentAction" data-i18n="status.waiting"></div>
+            <button id="step1OpenSettings" class="secondary" type="button" hidden data-i18n="action.settings"></button>
           </div>
           <div class="card step-log-card">
             <div class="live-log-header"><h2 data-i18n="step1.liveLog"></h2><button id="step1JumpLatest" class="secondary jump-latest" type="button" hidden data-i18n="log.jumpLatest"></button></div>
@@ -248,8 +281,8 @@
           <input id="freshRun" type="checkbox" hidden />
           <div class="step-actions step-actions-3 step-execution-controls">
             <button id="runSubmitOnly" class="success step-execution-control" data-i18n="step3.submitSelected"></button>
-            <button id="stop" class="warning step-execution-control" data-i18n="step3.stopAfterCurrent"></button>
-            <button id="forceStopStep3" class="danger step-execution-control" data-force-stop="step3" data-i18n="action.forceStop"></button>
+            <button id="stop" disabled class="warning step-execution-control" data-i18n="step3.stopAfterCurrent"></button>
+            <button id="forceStopStep3" disabled class="danger step-execution-control" data-force-stop="step3" data-i18n="action.forceStop"></button>
           </div>
         </div>
         <div class="step3-body">
@@ -332,13 +365,13 @@
         </div>
 
         <div class="history-filter-row">
-          <label><span data-i18n="history.search"></span><input id="historySearch" type="search" maxlength="256" /></label>
-          <label><span data-i18n="history.sort"></span><select id="historySort">
+          <div class="field history-search-field"><label for="historySearch" data-i18n="history.search"></label><input id="historySearch" type="search" maxlength="256" /></div>
+          <div class="field"><label for="historySort" data-i18n="history.sort"></label><select id="historySort">
             <option value="newest" data-i18n="history.newest"></option>
             <option value="oldest" data-i18n="history.oldest"></option>
             <option value="tracking" data-i18n="common.tracking"></option>
-          </select></label>
-          <label for="historyStatusFilter" data-i18n="history.filter.label"></label>
+          </select></div>
+          <div class="field"><label for="historyStatusFilter" data-i18n="history.filter.label"></label>
           <select id="historyStatusFilter">
             <option value="all" data-i18n="history.filter.all"></option>
             <option value="submitted" data-i18n="history.filter.submitted"></option>
@@ -346,7 +379,7 @@
             <option value="failed" data-i18n="history.filter.failed"></option>
             <option value="already_submitted" data-i18n="history.filter.alreadySubmitted"></option>
             <option value="rejected" data-i18n="history.filter.rejected"></option>
-          </select>
+          </select></div>
         </div>
 
         <div class="history-content">
@@ -356,25 +389,38 @@
             <button id="historyMore" class="secondary" type="button" hidden data-i18n="history.more"></button>
           </div>
         </div>
-        <details id="financePanel">
+        <details id="financePanel" class="feature-panel">
           <summary data-i18n="finance.title"></summary>
-          <p data-i18n="finance.limitationsText"></p>
-          <label><span data-i18n="finance.from"></span><input id="financeFrom" type="date" /></label>
-          <label><span data-i18n="finance.through"></span><input id="financeThrough" type="date" /></label>
-          <button id="financeRefresh" type="button" data-i18n="action.refresh"></button>
-          <button id="financeExportcsv" type="button" data-i18n="history.exportCsv"></button>
-          <button id="financeExporthtml" type="button" data-i18n="finance.printable"></button>
-          <div id="financialSummary" role="status"></div>
-          <details><summary data-i18n="finance.manual"></summary>
-            <form id="financeRecord">
-              <label><span data-i18n="common.tracking"></span><input name="trackingNumber" type="text" /></label>
-              <label><span data-i18n="history.confirmation"></span><input name="confirmationNumber" type="text" /></label>
-              <label><span data-i18n="finance.amount"></span><input name="amount" type="text" /></label>
-              <label><span data-i18n="finance.currency"></span><input name="currency" type="text" /></label>
-              <label><span data-i18n="finance.reference"></span><input name="paymentReference" type="text" /></label>
-              <label><span data-i18n="finance.effectiveAt"></span><input name="effectiveAt" type="date" /></label>
-              <label><span data-i18n="finance.evidence"></span><input name="note" type="text" /></label>
-              <label><span data-i18n="finance.outcome"></span><select name="outcome">
+          <div class="feature-panel-body">
+            <p class="settings-note" data-i18n="finance.description"></p>
+            <div class="finance-period">
+              <div class="field"><label for="financeFrom" data-i18n="finance.from"></label><input id="financeFrom" type="date" /></div>
+              <div class="field"><label for="financeThrough" data-i18n="finance.through"></label><input id="financeThrough" type="date" /></div>
+            </div>
+            <div class="feature-actions">
+              <button id="financeRefresh" class="secondary" type="button" data-i18n="action.refresh"></button>
+              <button id="financeExportcsv" class="secondary" type="button" data-i18n="history.exportCsv" disabled></button>
+              <button id="financeExporthtml" class="secondary" type="button" data-i18n="finance.printable" disabled></button>
+            </div>
+            <p id="financeAvailability" class="settings-note" hidden></p>
+            <div id="financialSummary" aria-live="polite"></div>
+            <details class="feature-panel finance-help">
+              <summary data-i18n="finance.aboutSummary"></summary>
+              <p class="settings-note" data-i18n="finance.limitationsText"></p>
+            </details>
+            <details id="financeOutcomePanel" class="feature-panel">
+              <summary data-i18n="finance.manual"></summary>
+              <form id="financeRecord" class="feature-panel-body">
+                <fieldset id="financeOutcomeFields" data-i18n-aria-label="finance.manual" disabled>
+                  <div class="finance-outcome-grid">
+                  <div class="field"><label for="finance-trackingNumber" data-i18n="common.tracking"></label><input id="finance-trackingNumber" name="trackingNumber" type="text" required /></div>
+                  <div class="field"><label for="finance-confirmationNumber" data-i18n="history.confirmation"></label><input id="finance-confirmationNumber" name="confirmationNumber" type="text" required /></div>
+                  <div class="field"><label for="finance-amount" data-i18n="finance.amount"></label><input id="finance-amount" name="amount" type="text" /></div>
+                  <div class="field"><label for="finance-currency" data-i18n="finance.currency"></label><input id="finance-currency" name="currency" type="text" /></div>
+                  <div class="field"><label for="finance-paymentReference" data-i18n="finance.reference"></label><input id="finance-paymentReference" name="paymentReference" type="text" /></div>
+                  <div class="field"><label for="finance-effectiveAt" data-i18n="finance.effectiveAt"></label><input id="finance-effectiveAt" name="effectiveAt" type="date" required /></div>
+                  <div class="field"><label for="finance-note" data-i18n="finance.evidence"></label><input id="finance-note" name="note" type="text" required minlength="10" maxlength="4096" /></div>
+                  <div class="field"><label for="finance-outcome" data-i18n="finance.outcome"></label><select id="finance-outcome" name="outcome">
                 <option value="pending" data-i18n="finance.pending"></option>
                 <option value="approved" data-i18n="finance.approved"></option>
                 <option value="rejected" data-i18n="finance.rejected"></option>
@@ -382,12 +428,15 @@
                 <option value="payment_issued" data-i18n="finance.payment_issued"></option>
                 <option value="payment_received" data-i18n="finance.payment_received"></option>
                 <option value="unknown" data-i18n="finance.unknown"></option>
-              </select></label>
-              <label><input id="financeVerified" type="checkbox" required /><span data-i18n="finance.verified"></span></label>
-              <button type="submit" data-i18n="finance.save"></button>
-            </form>
-          </details>
-          <p id="financeMessage" role="status"></p>
+                  </select></div>
+                  </div>
+                  <div class="check-row"><label for="financeVerified"><input id="financeVerified" type="checkbox" required /><span data-i18n="finance.verified"></span></label></div>
+                  <button id="financeSave" class="secondary" type="submit" data-i18n="finance.save" disabled></button>
+                </fieldset>
+              </form>
+            </details>
+            <p id="financeMessage" class="settings-note" role="status"></p>
+          </div>
         </details>
 
       </section>

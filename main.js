@@ -1795,6 +1795,8 @@ registerIpcHandler('config:load', () => {
     appVersion: APP_VERSION,
     signedBuild: false,
     isolatedTestMode: USER_DATA_PROFILE.active,
+    profileVerificationRequired: !accountProfile.readIdentity(DB_PATH),
+    submissionRunning: Boolean(activeChild && activeStage === 'submit'),
     isolatedUserDataPath: USER_DATA_PROFILE.active ? USER_DATA_PROFILE.userDataRoot : '',
     liveSubmissionEnabled: !USER_DATA_PROFILE.active,
     updateActionsEnabled: !USER_DATA_PROFILE.active,
@@ -1879,6 +1881,7 @@ registerIpcHandler('config:save', (_event, input = {}) => {
   }
   return {
     ok: true,
+    profileVerificationRequired: !accountProfile.readIdentity(DB_PATH),
     passwordStored: credentialResult.stored,
     passwordCredentialUpdated: credentialResult.updated === true,
     trackingApiCredentialsStored: trackingApiResult.stored,

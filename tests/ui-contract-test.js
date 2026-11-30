@@ -138,7 +138,7 @@ assert.match(html, /id="appSubtitle"[^>]*data-i18n="app\.subtitle"/);
 assert.ok(/\.step-tab \.notification-badge\.hidden\s*\{[^}]*display:\s*none/s.test(styles), 'Hidden notification badges must stay hidden');
 assert.doesNotMatch(styles, /\.checkbox-field/, 'Removed Step 3 checkbox-panel styling must not remain');
 assert.ok(/\.field label\s*\{[^}]*padding:\s*0 2px/s.test(styles), 'Standard field labels must remain plain text above their controls');
-assert.ok(/input, select, textarea\s*\{[^}]*border:\s*1px solid var\(--line\)/s.test(styles), 'Interactive form controls must retain their borders');
+assert.ok(/input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\), select, textarea\s*\{[^}]*border:\s*1px solid var\(--line\)/s.test(styles), 'Interactive form controls must retain their borders');
 assert.ok(/\.settings-section > button,[\s\S]*?\.settings-footer-actions > button\s*\{[^}]*width:\s*auto;[^}]*min-width:\s*180px;[^}]*justify-self:\s*start/s.test(styles), 'Settings actions must size to their content instead of stretching across their cards');
 const stepTabs = [...html.matchAll(/<button id="tab(?:Settings|Step1|Step3|History|Results)"[^>]*>([\s\S]*?)<\/button>/g)];
 assert.strictEqual(stepTabs.length, 5, 'Settings, two workflow steps, History, and Results must remain');

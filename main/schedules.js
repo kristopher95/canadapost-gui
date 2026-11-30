@@ -84,6 +84,8 @@ function registerSchedules(context) {
       state: getScheduler().state,
       backupDestination: settings.directory || '',
       backupUnlocked: Boolean(password),
+      backupRetention: settings.retention || 7,
+      canSchedule: !isolated,
     })),
   );
   register(

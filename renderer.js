@@ -239,6 +239,13 @@ let builtinBrowserRepositionFrame = 0;
 let builtinBrowserResizeObserver = null;
 let builtinBrowserDisplayState = { visible: false, reason: 'not-created' };
 let builtinBrowserRunActive = false;
+let submissionRunning = false;
+function setSubmissionRunning(running) {
+  submissionRunning = running === true;
+  for (const id of ['stop', 'forceStopStep3']) {
+    if ($(id)) $(id).disabled = !submissionRunning;
+  }
+}
 let builtinBrowserManualActionPending = false;
 
 function useBuiltinBrowser() {
@@ -481,6 +488,7 @@ function initBuiltinBrowserPositionTracking() {
 
 const state = window.RendererContext.state;
 Object.assign(state, {
+  profileVerificationRequired: true,
   step1Orders: 0,
   step1Imported: 0,
   step1TotalRows: 0,
@@ -603,7 +611,7 @@ function setStatus(text, kind = '', stepId = null) {
   const el = $(statusIdForStep(step));
   if (el) {
     const keys = {
-      Idle: 'runStatus.idle', Running: 'runStatus.running', Complete: 'runStatus.complete', Warnings: 'runStatus.warnings',
+      'Setup required': 'status.setupRequired', Idle: 'runStatus.idle', Running: 'runStatus.running', Complete: 'runStatus.complete', Warnings: 'runStatus.warnings',
       Failed: 'runStatus.failed', Blocked: 'runStatus.blocked', Stopped: 'runStatus.stopped', Cancelled: 'runStatus.cancelled',
       Validating: 'runStatus.validating', 'Diagnostic passed': 'runStatus.diagnosticPassed', 'Diagnostic failed': 'runStatus.diagnosticFailed',
       'Manual verification required': 'runStatus.manualVerification', CAPTCHA: 'runStatus.captcha',
@@ -2113,6 +2121,18 @@ function collectUserSettingsOptions() {
   };
 }
 
+function updateProfileVerification(required) {
+  state.profileVerificationRequired = required !== false;
+  if ($('profileVerification')) $('profileVerification').hidden = !state.profileVerificationRequired;
+  if ($('profileVerified') && !state.profileVerificationRequired) $('profileVerified').checked = false;
+}
+
+function showStep1SetupRequired(missing) {
+  setStatus('Setup required', 'warn', 'step1');
+  setActionLocalized('step1.setupRequired', { settings: missing.join(', ') }, '', 'step1');
+  if ($('step1OpenSettings')) $('step1OpenSettings').hidden = false;
+}
+
 function validateSettingsForStep(stepId) {
   const settings = collectUserSettingsOptions();
   const missing = [];
@@ -2120,6 +2140,7 @@ function validateSettingsForStep(stepId) {
     if (!settings.webUsername) missing.push(tr('settings.website.username', 'Canada Post Web Username'));
     if (!settings.webPassword && !state.passwordStored) missing.push(tr('settings.website.password', 'Canada Post Web Password'));
   }
+  if (stepId === 'step1' && state.profileVerificationRequired) missing.push(tr('profile.confirmationRequired'));
   if (stepId === 'step1' && !settings.estCustomerNumber) missing.push(tr('settings.est.customerNumber', 'Customer Number'));
   if (stepId === 'step1' && !state.trackingApiCredentialsStored) missing.push(tr('settings.api.credentialsRequired', 'Tracking API credentials'));
   if (stepId === 'step3') {
@@ -2141,6 +2162,7 @@ async function saveUserSettings(showLog = true) {
     return res;
   }
   if (res.ok) {
+    updateProfileVerification(res.profileVerificationRequired);
     state.passwordStored = !!res.passwordStored;
     state.trackingApiCredentialsStored = !!res.trackingApiCredentialsStored;
     const status = $('settingsStatus');
@@ -2397,6 +2419,9 @@ function buildSubmitOnlyOptions() {
 }
 
 async function startTrackingOnly() {
+  const missing = validateSettingsForStep('step1');
+  if (missing.length) { showStep1SetupRequired(missing); return; }
+  if ($('step1OpenSettings')) $('step1OpenSettings').hidden = true;
   currentProcessStep = 'step1';
   state.claimQueueLoaded = false;
   resetRunUi('step2');
@@ -2506,6 +2531,7 @@ async function startSubmitOnly() {
   // before it creates, attaches, or navigates the native browser.
   const res = await window.cpApp.runSubmit(buildSubmitOnlyOptions());
   if (!res.ok) {
+    setSubmissionRunning(false);
     const startError = res.code === 'SETUP_ASSISTANT_ACTIVE'
       ? tr('setupAssistant.error.step3Blocked')
       : (res.error || tr('step3.startFailed', 'Could not start claim submission.'));
@@ -2543,6 +2569,9 @@ async function startSubmitOnly() {
 async function refreshConfig() {
   const cfg = await window.cpApp.loadConfig();
   state.isolatedTestMode = cfg.isolatedTestMode === true;
+  updateProfileVerification(cfg.profileVerificationRequired);
+  setSubmissionRunning(cfg.submissionRunning);
+  rendererEvents.emit('config:loaded', { isolatedTestMode: state.isolatedTestMode });
   const isolatedBanner = $('isolatedTestBanner');
   if (isolatedBanner) isolatedBanner.hidden = !state.isolatedTestMode;
   if ($('isolatedTestPath')) $('isolatedTestPath').textContent = state.isolatedTestMode ? String(cfg.isolatedUserDataPath || '') : '';
@@ -2748,8 +2777,17 @@ document.addEventListener('keydown', (event) => {
   else if (!event.shiftKey && document.activeElement === last) { first.focus(); event.preventDefault(); }
 });
 
+$('step1OpenSettings')?.addEventListener('click', () => {
+  activateTab('settingsTab');
+  $('webUsername')?.focus();
+});
+
 $('importEstHistory')?.addEventListener('click', async () => {
   const current = await window.cpApp.loadConfig();
+  updateProfileVerification(current.profileVerificationRequired);
+  const missing = validateSettingsForStep('step1');
+  if (missing.length) { showStep1SetupRequired(missing); return; }
+  if ($('step1OpenSettings')) $('step1OpenSettings').hidden = true;
   if (current.hasTrackingCheckpoint) {
     setAction(tr('step1.resuming'), 'step1');
     await startTrackingOnly();
@@ -2759,14 +2797,6 @@ $('importEstHistory')?.addEventListener('click', async () => {
   autoTrackingAfterImport = false;
   resetRunUi('step1');
   resetRunUi('step2');
-  const missing = validateSettingsForStep('step1');
-  if (missing.length) {
-    setStatus('Failed', 'bad', 'step1');
-    const missingMessage = trf('step1.missingSettings', { settings: missing.join(', ') }, 'Missing settings: {settings}. Open User Settings.');
-    setActionLocalized('step1.missingSettings', { settings: missing.join(', ') }, 'Missing settings: {settings}. Open User Settings.', 'step1');
-    log(missingMessage, 'log-late', 'step1');
-    return;
-  }
   setStatus('Running', 'warn', 'step1');
   setActionLocalized('step1.exportStarting', {}, 'Exporting EST Desktop history and generating tracking.csv.', 'step1');
 
@@ -2814,6 +2844,7 @@ $('selectAllClaims')?.addEventListener('click', () => {
 $('clearClaimSelection')?.addEventListener('click', () => { step3QueueController.clear(); renderClaimQueue(state.claimQueueItems, true); });
 
 $('stop')?.addEventListener('click', async () => {
+  if (!submissionRunning) return;
   const res = await window.cpApp.requestStop();
   if (res.ok) log(tr('event.stopWaiting', 'Stop requested. Waiting for current item to finish.'), '', 'step3');
 });
@@ -2821,6 +2852,7 @@ $('stop')?.addEventListener('click', async () => {
 document.querySelectorAll('[data-force-stop]').forEach((button) => {
   button.addEventListener('click', async () => {
     const step = button.dataset.forceStop || activeTabId || currentProcessStep || 'step1';
+    if (step === 'step3' && !submissionRunning) return;
     currentProcessStep = step;
     const res = await window.cpApp.forceStop();
     if (res.ok) log(tr('event.forceStopSentShort', 'Force stop sent.'), '', step);
@@ -2957,6 +2989,7 @@ window.cpApp.onRun((payload) => {
     log(payloadMessage, '', step);
   }
   if (step === 'step3' && ['complete', 'complete_with_warnings', 'failed', 'blocked', 'stopped'].includes(payload.status)) {
+    setSubmissionRunning(false);
     deactivateBuiltinBrowser(`run-${payload.status}`).catch(() => {});
   }
   updateCounters();
@@ -2971,6 +3004,7 @@ if (['complete', 'complete_with_warnings', 'failed', 'blocked', 'stopped', 'diag
 });
 
 window.cpApp.onStage(({ stage, status, code }) => {
+  if (stage === 'submit') setSubmissionRunning(status === 'running');
   const step = stepForStage(stage);
   currentProcessStep = step;
   if (status === 'running') {

@@ -21,7 +21,19 @@ function registerProductServices({
       } catch (error) {
         return {
           ok: false,
-          error: tr(`product.${error.message}`, {}, error.message),
+          code: error.message,
+          error: tr(
+            [
+              'PROFILE_ACCOUNT_REQUIRED',
+              'PROFILE_VERIFICATION_REQUIRED',
+            ].includes(error.message)
+              ? 'finance.ownershipRequired'
+              : error.message === 'PROFILE_ACCOUNT_MISMATCH'
+                ? 'finance.accountMismatch'
+                : `product.${error.message}`,
+            {},
+            error.message,
+          ),
         };
       }
     };
@@ -30,6 +42,7 @@ function registerProductServices({
     safely((range) => ({
       ok: true,
       report: outcomes.financialSummary(dbPath, readConfig(), range),
+      canExport: !isolated,
     })),
   );
   register(

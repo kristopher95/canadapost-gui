@@ -158,6 +158,7 @@ async function testSettingsSaveStatus() {
     applyStoredCredentialMasks: () => {},
     log: () => {}
   });
+  vm.runInContext(functionSource(renderer, 'updateProfileVerification', 'showStep1SetupRequired'), context);
   vm.runInContext(functionSource(renderer, 'saveUserSettings', 'clearTrackingApiCredentials'), context);
 
   await vm.runInContext('saveUserSettings(true)', context);
