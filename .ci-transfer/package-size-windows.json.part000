@@ -1,0 +1,60 @@
+{
+  "format": "canadapost-claim-runner-package-size-report",
+  "version": 1,
+  "generatedAt": "2026-11-30T23:04:29.025Z",
+  "commit": "83c3a781685ad808f1e2c6fc4dcbce14b468aab2",
+  "platform": "windows-x64-nsis",
+  "budgetBytes": 220000000,
+  "baselineBytes": null,
+  "artifacts": [
+    {
+      "name": "Canada.Post.Claim.Runner-0.4.7-win-x64.exe",
+      "bytes": 104922716,
+      "withinBudget": true,
+      "reductionFromDev10Bytes": null,
+      "reductionFromDev10Percent": null
+    }
+  ],
+  "majorUnpackedContributors": [
+    {
+      "name": "Canada Post Claim Runner.exe",
+      "bytes": 238913024
+    },
+    {
+      "name": "locales",
+      "bytes": 48911733
+    },
+    {
+      "name": "dxcompiler.dll",
+      "bytes": 25610240
+    },
+    {
+      "name": "LICENSES.chromium.html",
+      "bytes": 20313960
+    },
+    {
+      "name": "resources",
+      "bytes": 15069769
+    },
+    {
+      "name": "icudtl.dat",
+      "bytes": 10824576
+    },
+    {
+      "name": "libGLESv2.dll",
+      "bytes": 8080384
+    },
+    {
+      "name": "resources.pak",
+      "bytes": 7237414
+    },
+    {
+      "name": "vk_swiftshader.dll",
+      "bytes": 5505536
+    },
+    {
+      "name": "d3dcompiler_47.dll",
+      "bytes": 4741488
+    }
+  ]
+}

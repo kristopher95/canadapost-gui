@@ -1,0 +1,76 @@
+{
+  "format": "canadapost-claim-runner-ci-transfer",
+  "version": 1,
+  "files": [
+    {
+      "file": "Canada.Post.Claim.Runner-0.4.7-win-x64.exe",
+      "bytes": 104922716,
+      "sha256": "a30d2b352cb9fe1718ab15aa366cbcda38dd2b1a814e5226285d71e010c7d110",
+      "chunks": [
+        {
+          "file": "Canada.Post.Claim.Runner-0.4.7-win-x64.exe.part000",
+          "bytes": 49000000,
+          "sha256": "f1641e0b5b5b9e94d2b99958369e250d857d4b8397f6c71f05e6f2659b07713c"
+        },
+        {
+          "file": "Canada.Post.Claim.Runner-0.4.7-win-x64.exe.part001",
+          "bytes": 49000000,
+          "sha256": "07d26aa37216fb2f48ef1525f61f66dbbd9b28f73bdf406726b6e973e74c85a7"
+        },
+        {
+          "file": "Canada.Post.Claim.Runner-0.4.7-win-x64.exe.part002",
+          "bytes": 6922716,
+          "sha256": "87721fa61ed30880969f6f9c62067f6b3dbbb1bf42e58fc21f68a61e886c1747"
+        }
+      ]
+    },
+    {
+      "file": "SHA256SUMS.txt",
+      "bytes": 109,
+      "sha256": "73dbbe5721db05c884f572e4da9b166032b71d5898609ea4ea3d07a8eb2331b1",
+      "chunks": [
+        {
+          "file": "SHA256SUMS.txt.part000",
+          "bytes": 109,
+          "sha256": "73dbbe5721db05c884f572e4da9b166032b71d5898609ea4ea3d07a8eb2331b1"
+        }
+      ]
+    },
+    {
+      "file": "v0.4.7.json",
+      "bytes": 688,
+      "sha256": "b458ac1543651128045eafb609e0d117fa79b24b2dd253a118cb01cd5d6ba478",
+      "chunks": [
+        {
+          "file": "v0.4.7.json.part000",
+          "bytes": 688,
+          "sha256": "b458ac1543651128045eafb609e0d117fa79b24b2dd253a118cb01cd5d6ba478"
+        }
+      ]
+    },
+    {
+      "file": "package-size-windows.json",
+      "bytes": 1229,
+      "sha256": "fed3c2081bf604336bbcd3411de406b908aff7dd7c3e8ea03540c5f9e03ebbd2",
+      "chunks": [
+        {
+          "file": "package-size-windows.json.part000",
+          "bytes": 1229,
+          "sha256": "fed3c2081bf604336bbcd3411de406b908aff7dd7c3e8ea03540c5f9e03ebbd2"
+        }
+      ]
+    },
+    {
+      "file": "release-provenance-windows.json",
+      "bytes": 1019,
+      "sha256": "a5d17754eae5dcbda0d69a15b6276a510120a62d634aec5dde02bfd85c3f4617",
+      "chunks": [
+        {
+          "file": "release-provenance-windows.json.part000",
+          "bytes": 1019,
+          "sha256": "a5d17754eae5dcbda0d69a15b6276a510120a62d634aec5dde02bfd85c3f4617"
+        }
+      ]
+    }
+  ]
+}

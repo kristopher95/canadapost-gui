@@ -1,0 +1,22 @@
+{
+  "format": "canadapost-claim-runner-release-metadata",
+  "metadataVersion": 1,
+  "version": "0.4.7",
+  "tag": "v0.4.7",
+  "sourceRepository": "taadaa95/canadapost-gui",
+  "sourceSha": "83c3a781685ad808f1e2c6fc4dcbce14b468aab2",
+  "artifacts": {
+    "windows": {
+      "file": "Canada.Post.Claim.Runner-0.4.7-win-x64.exe",
+      "bytes": 104922716,
+      "sha256": "a30d2b352cb9fe1718ab15aa366cbcda38dd2b1a814e5226285d71e010c7d110"
+    }
+  },
+  "manualValidation": {
+    "status": "pending",
+    "validatedAt": null,
+    "notes": ""
+  },
+  "buildOrigin": "github-actions:46532107435",
+  "releaseUrl": "https://github.com/taadaa95/canadapost-claim-runner-releases/releases/tag/v0.4.7"
+}

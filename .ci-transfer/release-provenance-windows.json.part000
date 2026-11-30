@@ -1,0 +1,33 @@
+{
+  "format": "canadapost-claim-runner-release-provenance",
+  "version": 1,
+  "generatedAt": "2026-11-30T23:04:31.862Z",
+  "applicationVersion": "0.4.7",
+  "platform": "windows",
+  "architecture": "x64",
+  "sourceBranch": "feature/product-improvements-v046",
+  "sourceCommit": "83c3a781685ad808f1e2c6fc4dcbce14b468aab2",
+  "buildOrigin": "github-actions:46532107435",
+  "materials": [
+    {
+      "name": "SHA256SUMS-windows.txt",
+      "bytes": 109,
+      "sha256": "73dbbe5721db05c884f572e4da9b166032b71d5898609ea4ea3d07a8eb2331b1"
+    },
+    {
+      "name": "package-size-windows.json",
+      "bytes": 1229,
+      "sha256": "fed3c2081bf604336bbcd3411de406b908aff7dd7c3e8ea03540c5f9e03ebbd2"
+    },
+    {
+      "name": "sbom.cyclonedx.json",
+      "bytes": 4696,
+      "sha256": "94c476c59bc04155b76dec54427068c5cc9ccb39394985c20c1c0856927995f9"
+    },
+    {
+      "name": "dependency-licenses.json",
+      "bytes": 1045,
+      "sha256": "af1823a6052bd932d4060e7e7104adf735727ec3dc107462226d6aefb36d336a"
+    }
+  ]
+}
