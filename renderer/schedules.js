@@ -7,6 +7,69 @@
   let available = false;
   let busy = false;
   let saved = null;
+  let manualMode = '';
+  function clearManualFields() {
+    $('manualBackupPassword').value = '';
+    $('manualBackupConfirm').value = '';
+  }
+  function closeManual() {
+    manualMode = '';
+    clearManualFields();
+    $('manualBackupFields').hidden = true;
+  }
+  function showManual(mode) {
+    if (busy || isolated || !available) return;
+    closeManual();
+    manualMode = mode;
+    $('manualBackupStatus').textContent = '';
+    $('manualBackupFields').hidden = false;
+    renderManual();
+    $('manualBackupPassword').focus?.();
+  }
+  function renderManual() {
+    if (!manualMode) return;
+    const creating = manualMode === 'create';
+    $('manualBackupConfirmField').hidden = !creating;
+    $('manualBackupConfirm').disabled = busy || !creating;
+    $('manualBackupHelp').textContent = tr(creating ? 'backup.createMessage' : 'backup.unlockMessage');
+    $('manualBackupSubmit').textContent = tr(creating ? 'backup.createNow' : 'backup.restoreNow');
+  }
+  $('manualBackupCreate').addEventListener('click', () => showManual('create'));
+  $('manualBackupRestore').addEventListener('click', () => showManual('restore'));
+  $('manualBackupCancel').addEventListener('click', closeManual);
+  $('manualBackupSubmit').addEventListener('click', async () => {
+    if (busy || isolated || !available || !manualMode) return;
+    const creating = manualMode === 'create';
+    const password = $('manualBackupPassword').value;
+    const confirmation = $('manualBackupConfirm').value;
+    clearManualFields();
+    if (creating && password.length < 12) {
+      $('manualBackupStatus').textContent = tr('backup.tooShort');
+      return;
+    }
+    if (creating && password !== confirmation) {
+      $('manualBackupStatus').textContent = tr('backup.mismatch');
+      return;
+    }
+    closeManual();
+    busy = true;
+    updateControls();
+    $('manualBackupStatus').textContent = tr('backup.working');
+    try {
+      const result = await (creating ? window.cpApp.createBackup({ password }) : window.cpApp.restoreBackup({ password }));
+      if (result.ok) {
+        $('manualBackupStatus').textContent = creating ? tr('backup.createdSimple') : tr('backup.restoredSimple');
+        if (!creating) context.events.emit('backup:restored');
+      } else {
+        $('manualBackupStatus').textContent = result.canceled ? '' : result.passwordRequired ? tr('backup.unlockMessage') : result.error || tr(creating ? 'backup.createFailed' : 'backup.restoreFailed');
+      }
+    } catch (_) {
+      $('manualBackupStatus').textContent = tr(creating ? 'backup.createFailed' : 'backup.restoreFailed');
+    } finally {
+      busy = false;
+      updateControls();
+    }
+  });
   function updateControls() {
     const enabled = $('backupCadence').value !== 'off';
     $('backupScheduleOptions').hidden = !enabled;
@@ -22,6 +85,9 @@
     ])
       $(id).disabled = !enabled || busy || !available || isolated;
     if (!enabled) $('scheduledBackupPassword').value = '';
+    for (const id of ['manualBackupCreate', 'manualBackupRestore', 'manualBackupSubmit', 'manualBackupCancel', 'manualBackupPassword']) $(id).disabled = busy || !available || isolated;
+    if (isolated || !available) closeManual();
+    renderManual();
     if (isolated)
       $('scheduleStatus').textContent = tr('product.SCHEDULE_ISOLATED');
   }
@@ -38,6 +104,7 @@
       $(`${name}ScheduleStatus`).textContent = [
         `${tr('schedule.last')}: ${date(task.lastRun)}`,
         `${tr('schedule.next')}: ${date(task.nextRun)}`,
+        name === 'audit' && task.cadence && task.cadence !== 'off' && task.fullAudit !== true ? tr('product.SCHEDULE_AUDIT_REAUTHORIZE') : '',
         task.error ? tr(`product.${task.error}`) : '',
       ]
         .filter(Boolean)
@@ -76,6 +143,7 @@
   }
   $('schedulePanel').addEventListener('toggle', () => {
     if ($('schedulePanel').open) refresh();
+    else closeManual();
   });
   for (const name of ['audit', 'backup']) {
     $(`${name}Cadence`).addEventListener('change', updateControls);

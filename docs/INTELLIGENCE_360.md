@@ -8,17 +8,8 @@ Verified against official public documentation on **2026-11-30**. No authenticat
 
 [General FAQ](https://www.canadapost-postescanada.ca/cpc/en/support/kb/business/intelligence-360/intelligence-360-general-faq.page): access is administered by the business, with roles and customer-number restrictions; the sales representative handles setup changes. History reaches back two years, starting no earlier than initial setup. The FAQ explicitly says no API is available. Portal automation authorization has not been established. No email integration, scraping or automatic retrieval was added.
 
-The public pages do not specify exact CSV headers, encoding, separators, ticket-type values, currency representation, payment identifiers or whether a ticket number equals the app’s confirmation number. Matching on tracking number alone would be unsafe. Therefore **Intelligence 360 import is not implemented**. An invented schema would give a false impression of verified support. The independent manual ledger and reports are implemented.
+The public pages do not specify exact CSV headers, encoding, separators, ticket-type values, currency representation, payment identifiers or whether a ticket number equals the app’s confirmation number. Matching on tracking number alone would be unsafe. Therefore **Intelligence 360 import is not implemented**. An invented schema would give a false impression of verified support. The manual ledger and reports were implemented for evaluation and subsequently removed from the customer interface.
 
-## Sample required to finish import
+## Decision — investigation closed
 
-Provide sanitized CSV text or a sanitized file exported from Service ticket report, ideally in each supported export language:
-
-- Exact header, preamble/footer, delimiters, quoting, encoding and decimal/date conventions.
-- Open, Closed and Paid rows, including blank/zero amounts and currency fields.
-- Late, lost and damaged ticket types; consistent fictitious customer, tracking, ticket and confirmation values.
-- One known app-submitted late ticket with its corresponding report row and confirmation identifier mapping explained.
-- Repeated exports showing the same ticket and payment; multiple or adjusted payments if supported.
-- A second customer number to test account rejection; no names, addresses, emails, credentials or genuine customer identifiers.
-
-The adapter must preview matches, bind customer identity, require a proven late-ticket type, reject ambiguous identifiers, distinguish issued from received, and reject changed duplicate payments for review. A schema version must be verified before any write. This is the remaining implementation gate, not a request for production portal access.
+Financial tracking was retired after evaluating Intelligence 360 and the My Support portal. No sample, enrollment, email integration or importer is required. The research above is historical.

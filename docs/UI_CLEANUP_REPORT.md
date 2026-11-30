@@ -1,5 +1,7 @@
 # Focused UI cleanup — 2026-11-30
 
+> Historical report: the financial interface and synchronization plans described below were subsequently retired. No financial data samples are requested. See the current operating guide.
+
 This follow-up implements both manual UI reviews on top of product-pass commit `9692767`. Work remains on `feature/product-improvements-v046` in `/tmp/cpcr-product-improvements`; the original checkout and earlier delivery are preserved. The application was not launched. Visual correctness still requires the owner's manual validation.
 
 ## Changes

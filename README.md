@@ -20,12 +20,12 @@ Only a complete promoted tracking run can supply the immutable, revalidated subm
 - Explicit business ownership with separate local profiles; no silent historical reassignment.
 - Outstanding claims retained beyond the rolling import window, recent tracking checkpoints and verified delivered-evidence caching.
 - Searchable, filtered, sorted History with incremental loading and contextual verified resolution.
-- Separate financial outcomes, deduplicated manual payment evidence, monthly recovery summaries and safe CSV/printable exports.
-- Optional app-only audit schedules and encrypted local backups with integrity verification and retention; disabled by default.
+- Claim History and evidence focus on submission status; refund decisions and payments are managed by Canada Post. Historical financial records remain compatible with schema 9 but are no longer exposed through the application.
+- Optional app-only Step 1 audit schedules (EST import followed by tracking) and encrypted local backups with integrity verification and retention; disabled by default. Manual encrypted backup and restore are available independently of the backup schedule.
 - SHA-256 update protection plus independent signature-verification infrastructure awaiting production trust-key enrollment.
 - English and Canadian French. No demo mode, mandatory cloud service or email integration.
 
-Intelligence 360 import requires a sanitized report schema and proven identifier mapping; no importer or automatic synchronization is claimed. Verified deadline coverage, production signing credentials, portal/commercial authorization and qualified legal review remain gates. See the [operating guide](OPERATING_GUIDE.md), [Intelligence 360 investigation](docs/INTELLIGENCE_360.md), [architecture](docs/ARCHITECTURE.md), and [commercial readiness](docs/COMMERCIAL_READINESS.md).
+Financial recovery, manual outcome entry and report export have been retired. Intelligence 360 and email synchronization are not planned. Verified deadline coverage, production signing credentials, portal/commercial authorization and qualified legal review remain gates. See the [operating guide](OPERATING_GUIDE.md), [architecture](docs/ARCHITECTURE.md), and [commercial readiness](docs/COMMERCIAL_READINESS.md).
 
 The complete requirement audit, test evidence, blockers and manual checklist are in [the improvement handoff](docs/PRODUCT_IMPROVEMENT_REPORT.md).
 

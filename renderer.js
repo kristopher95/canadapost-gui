@@ -2925,7 +2925,19 @@ window.cpApp.onEvent(({ stage, event }) => {
   updateCounters();
 });
 
+rendererEvents.on('backup:restored', () => {
+  state.claimQueueLoaded = false;
+  refreshConfig().then(() => refreshHistory()).then(() => refreshClaimQueue()).catch(() => {});
+});
+
 window.cpApp.onRun((payload) => {
+  if (payload.scheduledAudit && payload.status === 'started') {
+    currentProcessStep = 'step1';
+    autoTrackingAfterImport = false;
+    state.claimQueueLoaded = false;
+    resetRunUi('step1');
+    resetRunUi('step2');
+  }
   const step = currentProcessStep || activeTabId || 'step1';
   const fallbackMessageKeys = {
     step1: { failed: 'step1.runFailed', blocked: 'step1.runBlocked' },
@@ -2996,7 +3008,7 @@ window.cpApp.onRun((payload) => {
 if (step === 'step1' && ['failed', 'blocked', 'stopped'].includes(payload.status)) autoTrackingAfterImport = false;
 if (step === 'step1' && autoTrackingAfterImport && ['complete', 'complete_with_warnings'].includes(payload.status)) {
   autoTrackingAfterImport = false;
-  window.setTimeout(() => startTrackingOnly(), 0);
+  if (!payload.scheduledAudit) window.setTimeout(() => startTrackingOnly(), 0);
 }
 if (['complete', 'complete_with_warnings', 'failed', 'blocked', 'stopped', 'diagnostic_complete'].includes(payload.status)) {
   refreshHistory().catch(() => {});

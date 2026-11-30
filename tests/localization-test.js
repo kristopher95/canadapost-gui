@@ -81,7 +81,7 @@ for (const forbidden of [
 ]) assert(!updaterSource.includes(forbidden), `native module still hard-codes English: ${forbidden}`);
 
 const staticCodeKeys = new Set();
-const featureSources = ['renderer/finances.js','renderer/schedules.js','renderer/history-resolution.js','main/product-services.js','main/schedules.js'].map(name=>fs.readFileSync(path.join(root,name),'utf8'));
+const featureSources = ['renderer/schedules.js','renderer/history-resolution.js','main/schedules.js'].map(name=>fs.readFileSync(path.join(root,name),'utf8'));
 for (const source of [rendererSource, mainSource, updaterSource, ...featureSources]) {
   for (const match of source.matchAll(/(?:tr|localizedText)\(\s*['"]([^'"]+)['"]/g)) staticCodeKeys.add(match[1]);
 }

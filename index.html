@@ -197,6 +197,28 @@
                   </div>
                   <p id="backupScheduleStatus" class="settings-note" role="status" hidden></p>
                   <button id="backupScheduleSave" class="secondary" type="button" data-i18n="schedule.save" disabled></button>
+                  <div class="feature-panel-body">
+                    <div class="manual-backup-actions">
+                      <button id="manualBackupCreate" class="secondary" type="button" data-i18n="backup.createNow" disabled></button>
+                      <button id="manualBackupRestore" class="secondary" type="button" data-i18n="backup.restoreNow" disabled></button>
+                    </div>
+                    <div id="manualBackupFields" class="feature-panel-body" hidden>
+                      <p id="manualBackupHelp" class="settings-note"></p>
+                      <div class="field">
+                        <label for="manualBackupPassword" data-i18n="backup.password"></label>
+                        <input id="manualBackupPassword" type="password" autocomplete="off" maxlength="1024" />
+                      </div>
+                      <div id="manualBackupConfirmField" class="field" hidden>
+                        <label for="manualBackupConfirm" data-i18n="backup.confirmPassword"></label>
+                        <input id="manualBackupConfirm" type="password" autocomplete="off" maxlength="1024" />
+                      </div>
+                      <div class="manual-backup-actions">
+                        <button id="manualBackupSubmit" class="success" type="button"></button>
+                        <button id="manualBackupCancel" class="secondary" type="button" data-i18n="action.cancel"></button>
+                      </div>
+                    </div>
+                    <p id="manualBackupStatus" class="settings-note" role="status"></p>
+                  </div>
                 </section>
               </div>
               <p id="scheduleStatus" class="settings-note" role="status"></p>
@@ -389,56 +411,6 @@
             <button id="historyMore" class="secondary" type="button" hidden data-i18n="history.more"></button>
           </div>
         </div>
-        <details id="financePanel" class="feature-panel">
-          <summary data-i18n="finance.title"></summary>
-          <div class="feature-panel-body">
-            <p class="settings-note" data-i18n="finance.description"></p>
-            <div class="finance-period">
-              <div class="field"><label for="financeFrom" data-i18n="finance.from"></label><input id="financeFrom" type="date" /></div>
-              <div class="field"><label for="financeThrough" data-i18n="finance.through"></label><input id="financeThrough" type="date" /></div>
-            </div>
-            <div class="feature-actions">
-              <button id="financeRefresh" class="secondary" type="button" data-i18n="action.refresh"></button>
-              <button id="financeExportcsv" class="secondary" type="button" data-i18n="history.exportCsv" disabled></button>
-              <button id="financeExporthtml" class="secondary" type="button" data-i18n="finance.printable" disabled></button>
-            </div>
-            <p id="financeAvailability" class="settings-note" hidden></p>
-            <div id="financialSummary" aria-live="polite"></div>
-            <details class="feature-panel finance-help">
-              <summary data-i18n="finance.aboutSummary"></summary>
-              <p class="settings-note" data-i18n="finance.limitationsText"></p>
-            </details>
-            <details id="financeOutcomePanel" class="feature-panel">
-              <summary data-i18n="finance.manual"></summary>
-              <form id="financeRecord" class="feature-panel-body">
-                <fieldset id="financeOutcomeFields" data-i18n-aria-label="finance.manual" disabled>
-                  <div class="finance-outcome-grid">
-                  <div class="field"><label for="finance-trackingNumber" data-i18n="common.tracking"></label><input id="finance-trackingNumber" name="trackingNumber" type="text" required /></div>
-                  <div class="field"><label for="finance-confirmationNumber" data-i18n="history.confirmation"></label><input id="finance-confirmationNumber" name="confirmationNumber" type="text" required /></div>
-                  <div class="field"><label for="finance-amount" data-i18n="finance.amount"></label><input id="finance-amount" name="amount" type="text" /></div>
-                  <div class="field"><label for="finance-currency" data-i18n="finance.currency"></label><input id="finance-currency" name="currency" type="text" /></div>
-                  <div class="field"><label for="finance-paymentReference" data-i18n="finance.reference"></label><input id="finance-paymentReference" name="paymentReference" type="text" /></div>
-                  <div class="field"><label for="finance-effectiveAt" data-i18n="finance.effectiveAt"></label><input id="finance-effectiveAt" name="effectiveAt" type="date" required /></div>
-                  <div class="field"><label for="finance-note" data-i18n="finance.evidence"></label><input id="finance-note" name="note" type="text" required minlength="10" maxlength="4096" /></div>
-                  <div class="field"><label for="finance-outcome" data-i18n="finance.outcome"></label><select id="finance-outcome" name="outcome">
-                <option value="pending" data-i18n="finance.pending"></option>
-                <option value="approved" data-i18n="finance.approved"></option>
-                <option value="rejected" data-i18n="finance.rejected"></option>
-                <option value="closed" data-i18n="finance.closed"></option>
-                <option value="payment_issued" data-i18n="finance.payment_issued"></option>
-                <option value="payment_received" data-i18n="finance.payment_received"></option>
-                <option value="unknown" data-i18n="finance.unknown"></option>
-                  </select></div>
-                  </div>
-                  <div class="check-row"><label for="financeVerified"><input id="financeVerified" type="checkbox" required /><span data-i18n="finance.verified"></span></label></div>
-                  <button id="financeSave" class="secondary" type="submit" data-i18n="finance.save" disabled></button>
-                </fieldset>
-              </form>
-            </details>
-            <p id="financeMessage" class="settings-note" role="status"></p>
-          </div>
-        </details>
-
       </section>
 
       <section id="resultsTab" class="tab-panel results-panel" role="tabpanel" aria-labelledby="tabResults">
@@ -638,7 +610,6 @@
   <script src="renderer/setup-assistant.js"></script>
   <script src="renderer/history-resolution.js"></script>
   <script src="renderer.js"></script>
-  <script src="renderer/finances.js"></script>
   <script src="renderer/schedules.js"></script>
 </body>
 </html>

@@ -40,8 +40,10 @@ function registerSchedules(context) {
         isBusy: () => coordinator.isActive(),
         tasks: {
           audit: async () => {
+            if (getScheduler().state.audit?.fullAudit !== true)
+              throw new Error('SCHEDULE_AUDIT_REAUTHORIZE');
             profile.assertIdentity(dbPath, readConfig());
-            const result = await runAudit();
+            const result = await coordinator.run('scheduled_audit', runAudit);
             if (!result.ok)
               throw new Error(result.error || 'SCHEDULE_AUDIT_FAILED');
           },
@@ -124,7 +126,9 @@ function registerSchedules(context) {
           });
         }
         if (input.name === 'backup' && input.cadence === 'off') password = '';
-        getScheduler().configure(input.name, input.cadence);
+        getScheduler().configure(input.name, input.cadence, {
+          fullAudit: input.name === 'audit' && input.cadence !== 'off',
+        });
         return { ok: true };
       }),
     ),

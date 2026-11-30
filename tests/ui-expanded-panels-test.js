@@ -3,7 +3,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const os = require('node:os');
 const vm = require('node:vm');
 const espree = require('espree');
 const { createSharedContext } = require('../renderer/shared-context');
@@ -40,6 +39,7 @@ class Element {
     this.className = attrs.class || '';
     this.text = '';
   }
+  get parentElement() { return this.parent; }
   appendChild(child) {
     this.children.push(child);
     child.parent = this;
@@ -145,24 +145,14 @@ function assertLayoutContracts() {
     'historySearch',
     'historySort',
     'historyStatusFilter',
-    'financeFrom',
-    'financeThrough',
   ]) {
     const field = el[id].parent;
     assert.match(field.attrs.class, /field/);
     assert.equal(field.children[0].tagName, 'label');
     assert.equal(field.children[0].attrs.for, id);
   }
-  assert.equal(el.financeFrom.parent.parent, el.financeThrough.parent.parent);
-  for (const id of ['schedulePanel', 'financePanel', 'financeOutcomePanel'])
+  for (const id of ['schedulePanel'])
     assert.match(el[id].attrs.class, /feature-panel/);
-  for (const id of [
-    'financeRefresh',
-    'financeExportcsv',
-    'financeExporthtml',
-    'financeSave',
-  ])
-    assert.equal(el[id].attrs.class, 'secondary');
   assert(el.stop.disabled && el.forceStopStep3.disabled);
   assert.match(
     css,
@@ -222,120 +212,6 @@ function rendererFixture(file, api) {
     { filename: file },
   );
   return { document, context, el: document.elements };
-}
-async function testFinance() {
-  const empty = {
-    account: '0001234567',
-    totals: [],
-    monthly: [],
-    approvalRate: null,
-    counts: {
-      pending: 2,
-      approved: 0,
-      rejected: 0,
-      closed: 0,
-      payment_issued: 0,
-      payment_received: 0,
-      unknown: 0,
-    },
-  };
-  let response = { ok: true, report: empty, canExport: true };
-  let calls = 0;
-  let lastRange;
-  const { el, context } = rendererFixture('renderer/finances.js', {
-    financialSummary: async (range) => {
-      lastRange = range;
-      return response;
-    },
-    exportFinancialReport: async () => {
-      calls++;
-      return { canceled: true };
-    },
-  });
-  assert.equal(el.financeFrom.value, '2026-11-01');
-  assert.equal(el.financeThrough.value, '2026-11-30');
-  assert(el.financeSave.disabled && el.financeExportcsv.disabled);
-  el.financePanel.open = true;
-  await el.financePanel.fire('toggle');
-  assert.equal(lastRange.from, '2026-11-01');
-  assert.equal(lastRange.through, '2026-11-30');
-  const cards = () =>
-    el.financialSummary.children.find(
-      (child) => child.className === 'financial-cards',
-    ).children;
-  assert.equal(cards().length, 4);
-  assert.match(cards()[0].textContent, /Unavailable/);
-  assert.match(cards()[1].textContent, /Unavailable/);
-  assert.match(cards()[2].textContent, /^2 /);
-  assert.match(cards()[3].textContent, /Unavailable/);
-  assert(!el.financeSave.disabled);
-  response = {
-    ok: true,
-    canExport: true,
-    report: {
-      ...empty,
-      approvalRate: 0.5,
-      totals: [
-        {
-          currency: 'CAD',
-          issuedMinor: 1234,
-          receivedMinor: 1234,
-          unknownAmounts: 1,
-        },
-      ],
-      monthly: [
-        {
-          month: '2026-11',
-          currency: 'CAD',
-          issuedMinor: 1234,
-          receivedMinor: 1234,
-        },
-      ],
-    },
-  };
-  await el.financeRefresh.fire('click');
-  assert.match(cards()[0].textContent, /12\.34/);
-  assert.match(cards()[1].textContent, /12\.34/);
-  assert(
-    !el.financialSummary.textContent.includes('24.68'),
-    'Issued and received must not be added',
-  );
-  assert.match(cards()[3].textContent, /50%/);
-  assert.match(
-    el.financialSummary.textContent,
-    /Some payment amounts are unavailable/,
-  );
-  context.events.emit('config:loaded', { isolatedTestMode: true });
-  assert(el.financeExportcsv.disabled && el.financeExporthtml.disabled);
-  await el.financeExportcsv.fire('click');
-  assert.equal(calls, 0);
-  context.events.emit('config:loaded', { isolatedTestMode: false });
-  await el.financeExportcsv.fire('click');
-  assert.equal(calls, 1);
-  response = { ok: false, error: english['finance.ownershipRequired'] };
-  await el.financeRefresh.fire('click');
-  assert(
-    el.financeSave.disabled &&
-      el.financeOutcomeFields.disabled &&
-      el.financeExportcsv.disabled,
-  );
-  assert.equal(el.financialSummary.textContent, '');
-  assert.equal(
-    el.financeMessage.textContent,
-    english['finance.ownershipRequired'],
-  );
-  assert(!el.financeMessage.textContent.includes('claims browser'));
-  response = {
-    ok: true,
-    canExport: true,
-    report: {
-      ...empty,
-      totals: [{ currency: 'CAD', receivedMinor: 0, issuedMinor: null }],
-    },
-  };
-  await el.financeRefresh.fire('click');
-  assert.match(cards()[0].textContent, /0\.00/);
-  assert.match(cards()[1].textContent, /Unavailable/);
 }
 async function testSchedules() {
   let result = {
@@ -460,45 +336,12 @@ async function testWorkflowControls() {
     /profileVerificationRequired: !accountProfile\.readIdentity\(DB_PATH\)/,
   );
 }
-async function testFinancialOwnershipMessages() {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cpcr-ui-finance-'));
-  try {
-    const config = { estCustomerNumber: '1234567', webUsername: 'synthetic' };
-    const handlers = {};
-    const dbPath = path.join(directory, 'app.sqlite');
-    require('../main/product-services').registerProductServices({
-      register: (name, fn) => {
-        handlers[name] = fn;
-      },
-      dbPath,
-      readConfig: () => config,
-      coordinator: { run: (_operation, fn) => fn() },
-      isolated: true,
-      tr: (key) => english[key] || key,
-    });
-    const missing = await handlers['finance:get'](null, {});
-    assert.equal(missing.code, 'PROFILE_VERIFICATION_REQUIRED');
-    assert.equal(missing.error, english['finance.ownershipRequired']);
-    require('../lib/account-profile').bindIdentity(dbPath, config, true);
-    const summary = await handlers['finance:get'](null, {});
-    assert.equal(summary.ok, true);
-    assert.equal(summary.canExport, false);
-    config.estCustomerNumber = '7654321';
-    const mismatch = await handlers['finance:get'](null, {});
-    assert.equal(mismatch.code, 'PROFILE_ACCOUNT_MISMATCH');
-    assert.equal(mismatch.error, english['finance.accountMismatch']);
-  } finally {
-    fs.rmSync(directory, { recursive: true, force: true });
-  }
-}
 (async () => {
   assertLayoutContracts();
-  await testFinance();
   await testSchedules();
   await testWorkflowControls();
-  await testFinancialOwnershipMessages();
   console.log(
-    'Expanded UI panels: DOM structure, checkbox/badge CSS, schedule visibility and passwords, financial evidence/availability, setup guidance and submission controls passed (no browser).',
+    'Expanded UI panels: DOM structure, checkbox/badge CSS, schedule visibility and passwords, setup guidance and submission controls passed (no browser).',
   );
 })().catch((error) => {
   console.error(error);

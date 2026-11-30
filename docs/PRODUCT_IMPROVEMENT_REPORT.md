@@ -1,5 +1,7 @@
 # Product improvement pass — review handoff
 
+> Historical report: the financial interface and synchronization plans described below were subsequently retired. No financial data samples are requested. See the current operating guide.
+
 Date: 2026-11-30. **Implemented local changes with the limitations below; not a production release or commercial launch approval.** No Electron/browser launch, manual visual test, authenticated production Canada Post call, customer enrollment, release publication, public asset change, push or merge was performed. No demo mode was added.
 
 ## 1. Baseline and implementation status

@@ -33,4 +33,4 @@ macOS needs Apple Developer Program membership, Developer ID Application certifi
 
 [Website terms](https://www.canadapost-postescanada.ca/cpc/en/support/kb/company-policies/terms-conditions/legal-terms-of-use-and-conditions.page) prohibit unauthorized scraping/processes and bypassing authentication or security controls. Whether the existing EST endpoints and browser claim submission are authorized for this commercial product remains unverified. No restriction, CAPTCHA, login control or rate limit was bypassed. Obtain written clarification before a commercial pilot. Scheduled audits only use the already configured Tracking API against imported shipments; no new unattended portal retrieval was added.
 
-Intelligence 360 has no documented API; its integration investigation and sanitized-sample requirements are in [INTELLIGENCE_360.md](INTELLIGENCE_360.md).
+Refund synchronization is no longer planned; see the historical [Intelligence 360 investigation](INTELLIGENCE_360.md).

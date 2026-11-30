@@ -81,4 +81,4 @@ try {
 
 process.stdout.write('Dev.9 UI-debloat contracts passed.\n');
 
-assert.match(history, /<details id="financePanel" class="feature-panel">/);
+assert.doesNotMatch(history, /financePanel|financeOutcomePanel|financeRecord|financialSummary/);

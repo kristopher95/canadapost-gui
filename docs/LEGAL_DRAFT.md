@@ -5,7 +5,7 @@
 The product must state prominently that it is independent and is not affiliated with, endorsed by, or operated by Canada Post Corporation. The customer remains responsible for verifying eligibility, evidence, deadlines, claim accuracy, account authority, manual CAPTCHA/verification, and final outcomes. Estimated recovery values are not promised refunds.
 
 
-The unreleased local financial ledger records operator-verified evidence; it does not provide accounting, tax, banking or legal advice and does not guarantee collection. Submission, approval, payment issuance and receipt are distinct events. Unknown outcomes/amounts remain unknown. Any commercial service terms must specify the evidence and correction responsibilities and fee calculation basis without counting issued and received amounts twice.
+The application identifies late-delivery candidates and submits selected claims. Submission does not establish approval or payment. The financial recovery interface is retired, and no refund tracking or financial reconciliation is offered.
 
 Customers must have authority for the business profile, API credentials, portal account and any report they import. Separate profiles are required for separate businesses. Product access does not grant rights under Canada Post's commercial, API or website terms. Unverified portal-automation or resale rights require written clarification before a pilot.
 
