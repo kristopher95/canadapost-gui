@@ -1,0 +1,76 @@
+{
+  "format": "canadapost-claim-runner-ci-transfer",
+  "version": 1,
+  "files": [
+    {
+      "file": "Canada.Post.Claim.Runner-0.4.7-linux-x86_64.AppImage",
+      "bytes": 133052969,
+      "sha256": "7563660882b2dbd69f2250d49ae22bb5d3c4ab7d4147e1252a173dbe690b45fd",
+      "chunks": [
+        {
+          "file": "Canada.Post.Claim.Runner-0.4.7-linux-x86_64.AppImage.part000",
+          "bytes": 49000000,
+          "sha256": "f4f67fa0694937f25516d4f0663a5b84a1e785ff889a57a5111ac17078f5dad6"
+        },
+        {
+          "file": "Canada.Post.Claim.Runner-0.4.7-linux-x86_64.AppImage.part001",
+          "bytes": 49000000,
+          "sha256": "3a1197f4b9760596164a8b505b0439c30252abbde9205d8978ee9530db731a11"
+        },
+        {
+          "file": "Canada.Post.Claim.Runner-0.4.7-linux-x86_64.AppImage.part002",
+          "bytes": 35052969,
+          "sha256": "0007729884a11d83baef699810e4be553a28d198dae5f23f22197d12ca7e49e6"
+        }
+      ]
+    },
+    {
+      "file": "SHA256SUMS.txt",
+      "bytes": 119,
+      "sha256": "36f3a49a7bab19fb819cb47bfc3638ac5f508b1ecfdeb6162603bf06783549ba",
+      "chunks": [
+        {
+          "file": "SHA256SUMS.txt.part000",
+          "bytes": 119,
+          "sha256": "36f3a49a7bab19fb819cb47bfc3638ac5f508b1ecfdeb6162603bf06783549ba"
+        }
+      ]
+    },
+    {
+      "file": "v0.4.7.json",
+      "bytes": 696,
+      "sha256": "15a14ab2c02bb17ca393ca05489fccf2e3a44fd62de6561250491ee6bee488c0",
+      "chunks": [
+        {
+          "file": "v0.4.7.json.part000",
+          "bytes": 696,
+          "sha256": "15a14ab2c02bb17ca393ca05489fccf2e3a44fd62de6561250491ee6bee488c0"
+        }
+      ]
+    },
+    {
+      "file": "package-size-linux.json",
+      "bytes": 1232,
+      "sha256": "bf6e9649d15fd44682afeb585b3217afc32867c274bebeefa14cc90013a94e6b",
+      "chunks": [
+        {
+          "file": "package-size-linux.json.part000",
+          "bytes": 1232,
+          "sha256": "bf6e9649d15fd44682afeb585b3217afc32867c274bebeefa14cc90013a94e6b"
+        }
+      ]
+    },
+    {
+      "file": "release-provenance-linux.json",
+      "bytes": 1013,
+      "sha256": "9a195878b8204f69c94e3e5f108e5bf3d6a7cca2861673c9aff4273f4a8d55b4",
+      "chunks": [
+        {
+          "file": "release-provenance-linux.json.part000",
+          "bytes": 1013,
+          "sha256": "9a195878b8204f69c94e3e5f108e5bf3d6a7cca2861673c9aff4273f4a8d55b4"
+        }
+      ]
+    }
+  ]
+}
